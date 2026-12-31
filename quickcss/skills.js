@@ -187,12 +187,27 @@ window.CORDIUM_DESIGN_SKILLS = [
     {
         name: "css-icons",
         label: "CSS Icon Design",
-        shortDesc: "Mask-image SVGs, stroke craft, replacing button icons",
-        body: `CSS ICON DESIGN — Replacing & Styling Button Icons Safely:
-- Use mask-image + currentColor with absolute dead-centering (position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%)).
-- Always use a single 24x24 viewBox with 2px safe inner padding, stroke-width 1.6-1.75, stroke-linecap='round', stroke-linejoin='round'.
+        shortDesc: "Mask-image SVGs, stroke craft, custom Android icon overrides",
+        body: `CSS ICON DESIGN — Replacing & Styling Discord Icons (Desktop + Android):
+- For Cordium Mobile (Android), declare custom icons right inside :root { ... } using Discord asset names:
+  --icon-HomeIcon: url("data:image/svg+xml,...");
+  --icon-ChatIcon: url("data:image/svg+xml,...");
+  --icon-MagnifyingGlassIcon: url("data:image/svg+xml,...");
+  --icon-SettingsIcon: url("data:image/svg+xml,...");
+  --icon-BellIcon: url("data:image/svg+xml,...");
+  --icon-PlusLargeIcon: url("data:image/svg+xml,...");
+  --icon-SendMessageIcon: url("data:image/svg+xml,...");
+  --icon-MicrophoneIcon: url("data:image/svg+xml,...");
+  --icon-HeadphonesIcon: url("data:image/svg+xml,...");
+  --icon-PinIcon: url("data:image/svg+xml,...");
+  --icon-TrashIcon: url("data:image/svg+xml,...");
+  --icon-LinkIcon: url("data:image/svg+xml,...");
+  --icon-PuzzlePieceIcon: url("data:image/svg+xml,...");
+  --icon-PaintPaletteIcon: url("data:image/svg+xml,...");
+- QuickCSS Studio automatically rasterizes any data:image/svg+xml icon into a 64x64 transparent PNG on Save so Discord Android renders and tints it natively!
+- Always draw monochrome icons in pure white (stroke='%23ffffff') with a single 24x24 viewBox (2px safe inner padding), unified stroke-width 1.6-1.85, stroke-linecap='round', stroke-linejoin='round', so Android tintColor recolors active/muted/destructive states automatically.
 - URL-encode < as %3C, > as %3E, # as %23, single quotes inside url("...").
-- Do NOT replace multi-color brand/emoji/status badges or avatar SVG masks with mask-image.
-- Note: SVG icon replacement applies on desktop QuickCSS and the live preview; Android Discord keeps native vector icons.`
+- Do NOT replace multi-color brand/emoji/status badges or avatar SVG masks.
+- On desktop CSS / live preview, you may also use mask-image + currentColor with absolute dead-centering (position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%)).`
     }
 ];
