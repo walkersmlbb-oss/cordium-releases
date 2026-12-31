@@ -1,0 +1,248 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0" />
+    <title>Cordium QuickCSS</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet" />
+    <link rel="stylesheet" href="./styles.css" />
+</head>
+<body data-mobile-view="editor">
+    <header id="toolbar">
+        <div class="tb-group">
+            <div class="tb-brand">
+                <span class="tb-mark" aria-hidden="true">
+                    <svg width="11" height="11" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                        <path d="M5.5 4L2 8l3.5 4M10.5 4L14 8l-3.5 4" />
+                    </svg>
+                </span>
+                QuickCSS
+            </div>
+            <span class="tb-live" id="verify-status">
+                <span class="tb-live-dot"></span>
+                <span id="verify-label">Ready</span>
+            </span>
+        </div>
+
+        <div class="tb-group">
+            <button class="tb-btn tb-hide-sm" id="btn-format" title="Format CSS">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round">
+                    <line x1="4" y1="6" x2="20" y2="6" /><line x1="8" y1="12" x2="20" y2="12" /><line x1="4" y1="18" x2="16" y2="18" />
+                </svg>
+                Format
+            </button>
+            <button class="tb-btn" id="btn-undo" title="Undo" disabled>
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
+                    <path d="M3 10h11a5 5 0 0 1 0 10H9" /><path d="M7 6l-4 4 4 4" />
+                </svg>
+                <span class="tb-hide-sm">Undo</span>
+            </button>
+            <button class="tb-btn" id="btn-redo" title="Redo" disabled>
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
+                    <path d="M21 10H10a5 5 0 0 0 0 10h5" /><path d="M17 6l4 4-4 4" />
+                </svg>
+                <span class="tb-hide-sm">Redo</span>
+            </button>
+            <button class="tb-btn tb-btn-icon" id="btn-copy" title="Copy CSS" aria-label="Copy CSS">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
+                    <rect x="9" y="9" width="11" height="11" rx="2" /><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1" />
+                </svg>
+            </button>
+            <button class="tb-btn tb-btn-icon" id="btn-clear" title="Clear editor" aria-label="Clear editor">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
+                    <path d="M3 6h18" /><path d="M8 6V4h8v2" /><path d="M19 6l-1 14H6L5 6" />
+                </svg>
+            </button>
+            <span class="tb-sep tb-hide-sm"></span>
+            <button class="tb-btn tb-btn-primary" id="btn-open-save" title="Save QuickCSS theme">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+                    <path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z" />
+                    <polyline points="17 21 17 13 7 13 7 21" /><polyline points="7 3 7 8 15 8" />
+                </svg>
+                Save
+            </button>
+            <button class="tb-btn tb-hide-sm is-active" id="btn-side-toggle" title="Toggle side panel">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
+                    <rect x="3" y="4" width="18" height="16" rx="2" /><line x1="15" y1="4" x2="15" y2="20" />
+                </svg>
+                Panel
+            </button>
+        </div>
+    </header>
+
+    <nav id="mobile-tabs" aria-label="Studio panels">
+        <button type="button" class="mtab is-active" data-mview="editor">Editor</button>
+        <button type="button" class="mtab" data-mview="preview">Preview</button>
+        <button type="button" class="mtab" data-mview="agent">Agent</button>
+        <button type="button" class="mtab" data-mview="saved">Saved</button>
+    </nav>
+
+    <div id="workspace">
+        <div id="editor-column">
+            <div id="editor-pane">
+                <div id="container"></div>
+                <textarea id="fallback-editor" spellcheck="false" hidden></textarea>
+            </div>
+            <div id="statusbar">
+                <div class="sb-group">
+                    <span class="sb-save">
+                        <span id="save-dot"></span>
+                        <span id="save-label">Cached</span>
+                    </span>
+                    <span id="sb-theme-meta">CSS → Android Theme</span>
+                </div>
+                <div class="sb-group">
+                    <span id="cursor-pos">Ln 1, Col 1</span>
+                </div>
+            </div>
+        </div>
+
+        <div id="split-handle" role="separator" aria-orientation="vertical" aria-label="Resize panel"></div>
+
+        <aside id="side-pane">
+            <div id="side-tabs">
+                <div class="side-seg" role="tablist">
+                    <button type="button" class="side-tab is-active" data-stab="preview">Preview</button>
+                    <button type="button" class="side-tab" data-stab="agent">Agent</button>
+                    <button type="button" class="side-tab" data-stab="saved">Saved</button>
+                </div>
+                <span class="saved-meta" id="side-saved-count">0 saved</span>
+            </div>
+
+            <!-- Live Discord Preview Panel -->
+            <section class="side-panel is-active" id="panel-preview">
+                <div class="pv-head">
+                    <span class="pv-title"><span class="pv-dot"></span>Live Preview</span>
+                    <div class="side-seg">
+                        <button type="button" class="side-tab is-active" data-pv-mode="server">Server</button>
+                        <button type="button" class="side-tab" data-pv-mode="dm">DMs</button>
+                    </div>
+                </div>
+                <div class="pv-body">
+                    <div class="pv-stage" id="pv-stage"></div>
+                    <div class="pv-note" id="pv-note">
+                        Edit <code>:root</code> Discord variables on the left to update both this live Shadow DOM preview and the compiled Android theme tokens below. Clicking <strong>Save</strong> saves to browser cache and copies a 1-tap payload for Cordium Mobile → Themes → QuickCSS Themes.
+                    </div>
+                    <div class="pv-tokens" id="pv-tokens"></div>
+                </div>
+            </section>
+
+            <!-- AI CSS Agent Panel -->
+            <section class="side-panel" id="panel-agent">
+                <div id="ai-header">
+                    <div class="ai-header-meta">
+                        <span class="ai-title">CSS Agent</span>
+                        <span id="ai-model-label">Configure API key</span>
+                    </div>
+                    <div class="ai-head-actions">
+                        <button class="tb-btn" id="btn-ai-cfg" title="AI Provider settings">API</button>
+                        <button class="tb-btn" id="btn-ai-reset" title="Clear conversation memory">New</button>
+                    </div>
+                </div>
+
+                <div id="ai-config-bar" hidden>
+                    <div class="cfg-row">
+                        <div class="cfg-field">
+                            <label for="cfg-provider">Provider</label>
+                            <select id="cfg-provider">
+                                <option value="gemini">Gemini</option>
+                                <option value="openrouter">OpenRouter</option>
+                                <option value="tokenrouter">TokenRouter</option>
+                                <option value="openai">OpenAI</option>
+                                <option value="anthropic">Anthropic</option>
+                                <option value="groq">Groq</option>
+                            </select>
+                        </div>
+                        <div class="cfg-field">
+                            <label for="cfg-model">Model</label>
+                            <input id="cfg-model" type="text" placeholder="gemini-2.0-flash" />
+                        </div>
+                    </div>
+                    <div class="cfg-field">
+                        <label for="cfg-key">API Key (stored locally in this browser only)</label>
+                        <input id="cfg-key" type="password" placeholder="Paste API key" />
+                    </div>
+                    <div class="cfg-row" style="justify-content:space-between;align-items:center">
+                        <span class="cfg-note">All 10 Cordium design skills bundled locally.</span>
+                        <button type="button" class="tb-btn tb-btn-primary" id="btn-cfg-save">Save Key</button>
+                    </div>
+                </div>
+
+                <div id="ai-messages"></div>
+
+                <div id="ai-composer">
+                    <div id="ai-status-line">
+                        <span class="spinner"></span>
+                        <span id="ai-status-text">Thinking...</span>
+                    </div>
+                    <div class="composer-shell" id="composer-shell">
+                        <div id="ai-attachments"></div>
+                        <textarea id="ai-input" rows="2" placeholder="Describe a theme or paste a screenshot..."></textarea>
+                        <input id="ai-file-input" type="file" accept="image/*" multiple hidden />
+                        <div class="composer-bar">
+                            <div class="composer-left">
+                                <button class="tb-btn tb-btn-icon" id="btn-attach-image" title="Attach image" aria-label="Attach image">
+                                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
+                                        <rect x="3" y="3" width="18" height="18" rx="3" /><circle cx="8.5" cy="8.5" r="1.5" /><path d="M21 15l-5-5L5 21" />
+                                    </svg>
+                                </button>
+                                <span class="keycap">Enter</span>
+                            </div>
+                            <div class="composer-right">
+                                <button class="btn-stop" id="btn-stop-ai">Stop</button>
+                                <button class="btn-send" id="btn-send-ai" title="Send">
+                                    <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+                                        <path d="M8 13V3M3.5 7.5L8 3l4.5 4.5" />
+                                    </svg>
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </section>
+
+            <!-- Saved QuickCSS Themes Panel -->
+            <section class="side-panel" id="panel-saved">
+                <div class="pv-head">
+                    <span class="pv-title">QuickCSS Themes (Cached)</span>
+                    <button type="button" class="tb-btn" id="btn-import-json">Import</button>
+                    <input id="import-file-input" type="file" accept=".css,.json,.txt" hidden />
+                </div>
+                <div id="saved-list"></div>
+            </section>
+        </aside>
+    </div>
+
+    <!-- Save Theme Modal -->
+    <div id="save-modal" class="modal-backdrop" hidden>
+        <div class="modal-card" role="dialog" aria-modal="true">
+            <h2 class="modal-title">Save QuickCSS Theme</h2>
+            <p class="modal-sub">Saves to this browser's cache AND copies the theme payload so you can tap <strong>Save from Clipboard</strong> inside Cordium Mobile → Themes → QuickCSS Themes.</p>
+            <div class="cfg-field">
+                <label for="save-name">Theme Name</label>
+                <input id="save-name" type="text" placeholder="Obsidian Graphite" />
+            </div>
+            <div class="cfg-field">
+                <label for="save-desc">Description</label>
+                <input id="save-desc" type="text" placeholder="Short description for Themes page..." />
+            </div>
+            <div class="cfg-note" id="save-stats">0 tokens compiled for Android Discord.</div>
+            <div class="modal-actions">
+                <button type="button" class="tb-btn" id="btn-save-cancel">Cancel</button>
+                <button type="button" class="tb-btn" id="btn-download-json">Download .json</button>
+                <button type="button" class="tb-btn" id="btn-download-css">Download .css</button>
+                <button type="button" class="tb-btn tb-btn-primary" id="btn-save-confirm">Save &amp; Copy for Cordium</button>
+            </div>
+        </div>
+    </div>
+
+    <div id="ai-lightbox" aria-label="Image preview"><img id="ai-lightbox-img" alt="Preview" /></div>
+    <div id="toast" hidden></div>
+
+    <script src="./skills.js"></script>
+    <script src="./markdown.js"></script>
+    <script src="./app.js"></script>
+</body>
+</html>
