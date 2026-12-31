@@ -430,7 +430,6 @@ div[class*="channelTextArea_"] {
                 homeGlyph.textContent = "C";
             }
         }
-        if (typeof renderIconSlots === "function") renderIconSlots(compiled.icons);
     }
 
     let cacheTimer = null;
@@ -630,11 +629,43 @@ div[class*="channelTextArea_"] {
         const name = $("save-name").value.trim() || "cordium-theme";
         downloadFile(`${name.toLowerCase().replace(/[^a-z0-9]+/g, "-")}.theme.css`, getCss(), "text/css");
     });
+    async function rasterizeSvgIconsForAndroid(iconsMap) {
+        const out = {};
+        for (const [k, rawUri] of Object.entries(iconsMap || {})) {
+            const uri = String(rawUri || "").trim();
+            if (!uri.toLowerCase().startsWith("data:image/svg+xml")) {
+                out[k] = uri;
+                continue;
+            }
+            try {
+                const png = await new Promise((resolve, reject) => {
+                    const img = new Image();
+                    img.onload = () => {
+                        const c = document.createElement("canvas");
+                        c.width = 64;
+                        c.height = 64;
+                        const ctx = c.getContext("2d");
+                        if (!ctx) return reject(new Error("Canvas unavailable"));
+                        ctx.drawImage(img, 0, 0, 64, 64);
+                        resolve(c.toDataURL("image/png"));
+                    };
+                    img.onerror = () => reject(new Error("SVG load failed"));
+                    img.src = uri;
+                });
+                out[k] = png;
+            } catch {
+                // Skip invalid SVG rather than sending unrenderable data URI to Android
+            }
+        }
+        return out;
+    }
+
     $("btn-save-confirm").addEventListener("click", async () => {
         const css = getCss();
         const name = $("save-name").value.trim() || "My QuickCSS Theme";
         const description = $("save-desc").value.trim() || "Created in Cordium QuickCSS Studio";
-        const { theme, icons } = compileCssToTheme(css, { name, description });
+        const { theme, icons: rawIcons } = compileCssToTheme(css, { name, description });
+        const icons = await rasterizeSvgIconsForAndroid(rawIcons);
         const id = name.toLowerCase().replace(/[^a-z0-9]+/g, "-") || `theme-${Date.now()}`;
         const entry = { id, name, description, css, theme, icons, updatedAt: Date.now() };
         savedThemes = [entry, ...savedThemes.filter(t => t.id !== id)].slice(0, 40);
@@ -870,10 +901,11 @@ AVAILABLE DESIGN SKILLS (load on demand with <load_skill name="..." />):
 ${SKILL_INDEX_TEXT}
 
 RULES:
-1. Load <load_skill name="discord-theming" /> and <load_skill name="design-examples" /> before writing themes.
+1. Load <load_skill name="discord-theming" /> and <load_skill name="design-examples" /> before writing themes. Load <load_skill name="css-icons" /> whenever the user asks for custom icons.
 2. Put core palette colors in :root { ... } using Discord CSS custom properties (--background-base-lowest, --background-tertiary, --background-secondary, --background-secondary-alt, --background-primary, --background-floating, --channeltextarea-background, --border-subtle, --border-normal, --header-primary, --header-secondary, --text-normal, --text-muted, --interactive-normal, --interactive-hover, --interactive-active, --brand-500) so Cordium Mobile compiles them directly to Android spec 2 JSON! Include /* @name ... */ and /* @description ... */ comments at the top.
-3. Apply your CSS via <apply_css mode="replace">...</apply_css> or <patch_css><find>...</find><replace>...</replace></patch_css>.
-4. Keep replies concise. Do NOT emit tool tags or <think> tags in your final answer.
+3. For custom icons, write --icon-<AssetName>: url("data:image/svg+xml,..."); (24x24, pure white stroke='%23ffffff') inside :root { ... }. On Save, QuickCSS Studio automatically rasterizes them to 64x64 transparent PNGs for Android Discord!
+4. Apply your CSS via <apply_css mode="replace">...</apply_css> or <patch_css><find>...</find><replace>...</replace></patch_css>.
+5. Keep replies concise. Do NOT emit tool tags or <think> tags in your final answer.
 
 TOOLS:
 - <list_skills />
@@ -1110,135 +1142,8 @@ TOOLS:
 
     $("ai-lightbox").addEventListener("click", () => $("ai-lightbox").classList.remove("is-open"));
 
-    // Custom Icons Studio wiring
-    const ICON_DEFS = window.CORDIUM_ICON_DEFS || [];
-    const ICON_PACKS = window.CORDIUM_ICON_PACKS || [];
-
-    function upsertIconVarsInCss(map) {
-        let css = getCss();
-        const keysLower = new Set(Object.keys(map).map(k => k.toLowerCase()));
-        // Remove existing lines for updated icons
-        css = css.split("\n").filter(line => {
-            const m = line.match(/^\s*--icon-([a-zA-Z0-9_-]+)\s*:/i);
-            return !(m && keysLower.has(m[1].toLowerCase()));
-        }).join("\n");
-
-        const decls = Object.entries(map).map(([k, u]) => `    --icon-${k}: url("${u}");`).join("\n");
-        if (!decls) {
-            setCssValue(css, true);
-            return;
-        }
-        const rootIdx = css.search(/:root\s*\{/);
-        if (rootIdx !== -1) {
-            const closeIdx = css.indexOf("}", rootIdx);
-            if (closeIdx !== -1) {
-                const before = css.slice(0, closeIdx).trimEnd();
-                const after = css.slice(closeIdx);
-                setCssValue(`${before}\n${decls}\n${after}`, true);
-                return;
-            }
-        }
-        setCssValue(`${css.trimEnd()}\n\n:root {\n${decls}\n}\n`, true);
-    }
-
-    function removeIconVarFromCss(name) {
-        const lower = name.toLowerCase();
-        const next = getCss().split("\n").filter(line => {
-            const m = line.match(/^\s*--icon-([a-zA-Z0-9_-]+)\s*:/i);
-            return !(m && m[1].toLowerCase() === lower);
-        }).join("\n");
-        setCssValue(next, true);
-    }
-
-    function renderIconPacks() {
-        const grid = $("icon-packs-grid");
-        if (!grid) return;
-        grid.innerHTML = "";
-        for (const pack of ICON_PACKS) {
-            const btn = document.createElement("button");
-            btn.type = "button";
-            btn.className = "icon-pack-card";
-            const sample = ICON_DEFS.slice(0, 5).map(d =>
-                `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="${pack.stroke}" stroke-linecap="${pack.cap}" stroke-linejoin="${pack.join}">${d.svg}</svg>`
-            ).join("");
-            btn.innerHTML = `<div class="icon-pack-prev">${sample}</div><div class="icon-pack-name">${escapeHtml(pack.label)}</div><div class="icon-pack-desc">${escapeHtml(pack.desc)}</div>`;
-            btn.addEventListener("click", async () => {
-                showToast(`Generating ${pack.label} PNG icons...`);
-                try {
-                    const out = {};
-                    for (const def of ICON_DEFS) {
-                        out[def.name] = await window.cordiumRasterizeSvgToPng(def.svg, pack);
-                    }
-                    upsertIconVarsInCss(out);
-                    showToast(`Applied ${ICON_DEFS.length} "${pack.label}" icons to CSS`);
-                } catch (e) {
-                    showToast(`Icon pack error: ${e?.message || e}`);
-                }
-            });
-            grid.appendChild(btn);
-        }
-    }
-
-    function renderIconSlots(activeIconsMap = {}) {
-        const list = $("icon-slots-list");
-        if (!list) return;
-        list.innerHTML = "";
-        const normLookup = {};
-        for (const [k, v] of Object.entries(activeIconsMap)) normLookup[k.toLowerCase().replace(/[-_\s]/g, "")] = { name: k, uri: v };
-
-        for (const def of ICON_DEFS) {
-            const hit = normLookup[def.name.toLowerCase().replace(/[-_\s]/g, "")];
-            const row = document.createElement("div");
-            row.className = `icon-slot-row${hit ? " icon-slot-active" : ""}`;
-            const thumb = hit
-                ? `<img src="${escapeHtml(hit.uri)}" alt="" />`
-                : `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">${def.svg}</svg>`;
-            row.innerHTML = `<div class="icon-slot-left"><div class="icon-slot-thumb">${thumb}</div><div class="icon-slot-meta"><span class="icon-slot-label">${escapeHtml(def.label)}</span><span class="icon-slot-key">${escapeHtml(def.name)}${hit ? " · custom" : ""}</span></div></div><button type="button" class="tb-btn">${hit ? "Remove" : "Use"}</button>`;
-            row.querySelector("button").addEventListener("click", () => {
-                if (hit) {
-                    removeIconVarFromCss(hit.name);
-                    showToast(`Removed custom ${def.name}`);
-                } else {
-                    $("custom-icon-name").value = def.name;
-                    $("custom-icon-url").focus();
-                }
-            });
-            list.appendChild(row);
-        }
-    }
-
-    $("btn-add-icon")?.addEventListener("click", () => {
-        const name = $("custom-icon-name").value.trim().replace(/^--icon-/i, "").replace(/[^a-zA-Z0-9_-]/g, "");
-        const uri = $("custom-icon-url").value.trim();
-        if (!name) return showToast("Enter a Discord asset name (e.g. HomeIcon)");
-        if (!/^(https?:\/\/|data:image\/)/i.test(uri)) return showToast("Enter a PNG/WebP URL or upload a file");
-        upsertIconVarsInCss({ [name]: uri });
-        $("custom-icon-url").value = "";
-        showToast(`Set custom icon for ${name}`);
-    });
-    $("btn-upload-icon")?.addEventListener("click", () => $("custom-icon-file")?.click());
-    $("custom-icon-file")?.addEventListener("change", async e => {
-        const file = e.target.files?.[0];
-        if (!file) return;
-        const name = $("custom-icon-name").value.trim().replace(/^--icon-/i, "").replace(/[^a-zA-Z0-9_-]/g, "") || "HomeIcon";
-        try {
-            const png = await window.cordiumImageFileToPng(file, 64);
-            upsertIconVarsInCss({ [name]: png });
-            showToast(`Uploaded "${file.name}" as ${name}`);
-        } catch (err) {
-            showToast(`Upload failed: ${err?.message || err}`);
-        }
-        e.target.value = "";
-    });
-    $("btn-clear-icons")?.addEventListener("click", () => {
-        const next = getCss().split("\n").filter(line => !/^\s*--icon-[a-zA-Z0-9_-]+\s*:/i.test(line)).join("\n");
-        setCssValue(next, true);
-        showToast("Cleared custom icons");
-    });
-
     syncHistoryButtons();
     refreshAiHeader();
-    renderIconPacks();
     renderSavedThemes();
     renderMessages();
     initEditor();
