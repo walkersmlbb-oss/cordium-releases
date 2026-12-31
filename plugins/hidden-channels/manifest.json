@@ -1,6 +1,6 @@
 {
   "name": "Hidden Channels (Cordium Fix)",
-  "description": "Fixed for Discord Android 359+. Checks VIEW_CHANNEL across BigInt/canBasicChannel, adds toggle to hide server-masked 'No Access' stubs.",
+  "description": "Overrides 2026-02-private-channel-hiding obfuscation (from PC Cordium ShowHiddenChannels), patches can/canBasicChannel, adds /hidden inspector & Hide 'No Access' toggle.",
   "authors": [
     {
       "name": "Leon⛧"
@@ -10,7 +10,7 @@
     }
   ],
   "main": "index.js",
-  "hash": "f38a18cc52cc8f4e0a5f31473f4b6c648c49a0838c87a3059ccc22a6d1d7af59",
+  "hash": "e2d5941affdea3de9cb94f49e38903eee929bc42dd8f9e98c1041c17caf40557",
   "vendetta": {
     "icon": "ic_channel_text_locked"
   }
