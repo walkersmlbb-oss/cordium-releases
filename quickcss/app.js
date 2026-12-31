@@ -463,9 +463,26 @@ div[class*="channelTextArea_"] {
     window.addEventListener("pagehide", () => {
         try { localStorage.setItem(STORAGE.draft, getCss()); } catch { /* ignore */ }
     });
-    window.addEventListener("resize", () => {
+    // Keep viewport synced cleanly with Android soft keyboards (SwiftKey / Gboard)
+    // so the composer never hides behind a black resize gap.
+    function syncVisualViewport() {
+        const vv = window.visualViewport;
+        if (vv && vv.height > 120) {
+            document.body.style.height = `${Math.round(vv.height)}px`;
+        } else {
+            document.body.style.height = "";
+        }
         applyPreviewScale();
         monacoEditor?.layout();
+    }
+    window.addEventListener("resize", syncVisualViewport);
+    window.visualViewport?.addEventListener("resize", syncVisualViewport);
+    aiInput?.addEventListener("focus", () => {
+        setTimeout(() => {
+            syncVisualViewport();
+            if (messagesEl) messagesEl.scrollTop = messagesEl.scrollHeight;
+            aiInput.scrollIntoView({ block: "nearest" });
+        }, 120);
     });
 
     // Check #import=<base64url> from Cordium Mobile "Edit in QuickCSS" button
