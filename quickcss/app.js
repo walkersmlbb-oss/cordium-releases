@@ -348,6 +348,7 @@ div[class*="channelTextArea_"] {
     }
 
     function setCssValue(next, pushUndo = false) {
+        latestInitialCss = next;
         if (pushUndo) {
             const cur = getCss();
             if (undoStack[undoStack.length - 1] !== cur) {
@@ -432,16 +433,25 @@ div[class*="channelTextArea_"] {
         }
     }
 
+    // Detect live Cordium Mobile bridge (embedded Monaco tab inside Discord Android!)
+    const bridge = (window.quickCssBridge && window.quickCssBridge.isNativeCordium) ? window.quickCssBridge : null;
+    let bridgeAiConfig = null;
+
     let cacheTimer = null;
     function onCssChanged(css) {
         saveDot.style.background = "#e5a93d";
-        saveLabel.textContent = "Caching...";
+        saveLabel.textContent = bridge ? "Syncing..." : "Caching...";
         clearTimeout(cacheTimer);
         cacheTimer = setTimeout(() => {
             try { localStorage.setItem(STORAGE.draft, css); } catch { /* ignore */ }
+            if (bridge) {
+                void bridge.saveDraft(css).catch(() => {});
+                saveLabel.textContent = "Synced";
+            } else {
+                saveLabel.textContent = "Cached";
+            }
             saveDot.style.background = "#4cc38a";
-            saveLabel.textContent = "Cached";
-        }, 160);
+        }, 180);
         updatePreview(css);
     }
 
@@ -481,14 +491,15 @@ div[class*="channelTextArea_"] {
 
     // Initialize Monaco with cordium-graphite theme (fallback to textarea if offline)
     const initialCss = loadInitialCss();
+    let latestInitialCss = initialCss;
     function initFallback() {
         if (usingFallback || monacoEditor) return;
         usingFallback = true;
         $("container").hidden = true;
         fallbackEl.hidden = false;
-        fallbackEl.value = initialCss;
+        fallbackEl.value = latestInitialCss;
         fallbackEl.addEventListener("input", () => onCssChanged(fallbackEl.value));
-        onCssChanged(initialCss);
+        onCssChanged(latestInitialCss);
     }
 
     function initEditor() {
@@ -531,7 +542,7 @@ div[class*="channelTextArea_"] {
                         },
                     });
                     monacoEditor = monaco.editor.create($("container"), {
-                        value: initialCss,
+                        value: latestInitialCss,
                         language: "css",
                         theme: "cordium-graphite",
                         fontFamily: '"JetBrains Mono", "Cascadia Code", Consolas, monospace',
@@ -549,7 +560,7 @@ div[class*="channelTextArea_"] {
                         cursorPosEl.textContent = `Ln ${e.position.lineNumber}, Col ${e.position.column}`;
                     });
                     monacoEditor.onDidChangeModelContent(() => onCssChanged(monacoEditor.getValue()));
-                    onCssChanged(initialCss);
+                    onCssChanged(latestInitialCss);
                 });
             } catch { clearTimeout(fallbackTimer); initFallback(); }
         };
@@ -560,7 +571,9 @@ div[class*="channelTextArea_"] {
     function renderSavedThemes() {
         sideSavedCount.textContent = `${savedThemes.length} saved`;
         if (savedThemes.length === 0) {
-            savedList.innerHTML = `<div class="saved-empty">No saved QuickCSS themes yet.<br/>Tap <strong>Save</strong> in the top bar to save into browser cache and copy to Cordium Mobile.</div>`;
+            savedList.innerHTML = bridge
+                ? `<div class="saved-empty">No saved QuickCSS themes yet.<br/>Tap <strong>Save</strong> in the top bar to save straight into Cordium → Themes → QuickCSS Themes and apply live.</div>`
+                : `<div class="saved-empty">No saved QuickCSS themes yet.<br/>Tap <strong>Save</strong> in the top bar to save into browser cache and copy to Cordium Mobile.</div>`;
             return;
         }
         savedList.innerHTML = "";
@@ -575,7 +588,7 @@ div[class*="channelTextArea_"] {
                 <div class="saved-desc">${escapeHtml(item.description || "Saved QuickCSS theme")}</div>
                 <div class="saved-actions">
                     <button type="button" class="tb-btn" data-act="load">Load</button>
-                    <button type="button" class="tb-btn tb-btn-primary" data-act="copy">Copy for Cordium</button>
+                    <button type="button" class="tb-btn tb-btn-primary" data-act="apply">${bridge ? "Apply Live" : "Copy for Cordium"}</button>
                     <button type="button" class="tb-btn tb-btn-danger" data-act="del">Delete</button>
                 </div>`;
             card.querySelector('[data-act="load"]').addEventListener("click", () => {
@@ -583,12 +596,28 @@ div[class*="channelTextArea_"] {
                 switchMobileView("editor");
                 showToast(`Loaded "${item.name}"`);
             });
-            card.querySelector('[data-act="copy"]').addEventListener("click", async () => {
+            card.querySelector('[data-act="apply"]').addEventListener("click", async () => {
+                if (bridge) {
+                    try {
+                        await bridge.applyTheme(item.id);
+                        showToast(`Applied "${item.name}" live!`);
+                    } catch (e) { showToast(`Apply failed: ${e?.message || e}`); }
+                    return;
+                }
                 const payload = "CORDIUM_QCSS:" + b64EncodeUtf8(JSON.stringify({ v: 1, name: item.name, description: item.description, css: item.css, theme: item.theme, icons: item.icons || {} }));
-                try { await navigator.clipboard.writeText(payload); showToast(`Copied "${item.name}" — tap Save from Clipboard in Cordium`); } catch { showToast("Clipboard copy failed"); }
+                try { await navigator.clipboard.writeText(payload); showToast(`Copied "${item.name}" — tap Import in Cordium`); } catch { showToast("Clipboard copy failed"); }
             });
-            card.querySelector('[data-act="del"]').addEventListener("click", () => {
-                if (!confirm(`Delete "${item.name}" from browser cache?`)) return;
+            card.querySelector('[data-act="del"]').addEventListener("click", async () => {
+                if (!confirm(`Delete "${item.name}"?`)) return;
+                if (bridge) {
+                    try {
+                        const res = await bridge.deleteTheme(item.id);
+                        savedThemes = Array.isArray(res?.savedThemes) ? res.savedThemes : savedThemes.filter(t => t.id !== item.id);
+                        renderSavedThemes();
+                        showToast(`Deleted "${item.name}"`);
+                    } catch (e) { showToast(`Delete failed: ${e?.message || e}`); }
+                    return;
+                }
                 savedThemes = savedThemes.filter(t => t.id !== item.id);
                 writeJson(STORAGE.saved, savedThemes);
                 renderSavedThemes();
@@ -668,6 +697,19 @@ div[class*="channelTextArea_"] {
         const icons = await rasterizeSvgIconsForAndroid(rawIcons);
         const id = name.toLowerCase().replace(/[^a-z0-9]+/g, "-") || `theme-${Date.now()}`;
         const entry = { id, name, description, css, theme, icons, updatedAt: Date.now() };
+        const icTxt = Object.keys(icons).length ? ` + ${Object.keys(icons).length} icons` : "";
+        if (bridge) {
+            try {
+                const res = await bridge.saveTheme({ name, description, css, theme, icons });
+                savedThemes = Array.isArray(res?.savedThemes) ? res.savedThemes : [entry, ...savedThemes.filter(t => t.id !== id)];
+                renderSavedThemes();
+                showToast(`Saved & applied "${name}"${icTxt} live in Cordium!`);
+            } catch (e) {
+                showToast(`Save failed: ${e?.message || e}`);
+            }
+            $("save-modal").hidden = true;
+            return;
+        }
         savedThemes = [entry, ...savedThemes.filter(t => t.id !== id)].slice(0, 40);
         writeJson(STORAGE.saved, savedThemes);
         localStorage.setItem(STORAGE.draft, css);
@@ -675,8 +717,7 @@ div[class*="channelTextArea_"] {
         const payload = "CORDIUM_QCSS:" + b64EncodeUtf8(JSON.stringify({ v: 1, name, description, css, theme, icons }));
         try {
             await navigator.clipboard.writeText(payload);
-            const icTxt = Object.keys(icons).length ? ` + ${Object.keys(icons).length} icons` : "";
-            showToast(`Saved "${name}"${icTxt} & copied! Open Cordium → Themes → Save from Clipboard`);
+            showToast(`Saved "${name}"${icTxt} & copied! Open Cordium → Themes → Import`);
         } catch {
             showToast(`Saved "${name}" in browser cache`);
         }
@@ -790,13 +831,31 @@ div[class*="channelTextArea_"] {
         setCssValue("", true);
     });
 
-    // AI Config UI
+    // AI Config UI (auto-linked to AI Command plugin when inside Cordium!)
     function refreshAiHeader() {
+        if (bridge && bridgeAiConfig) {
+            $("btn-ai-cfg").hidden = true;
+            $("ai-config-bar").hidden = true;
+            aiModelLabel.textContent = bridgeAiConfig.hasKey
+                ? `AI Command · ${bridgeAiConfig.providerLabel} · ${bridgeAiConfig.model || "no model"}`
+                : `Set key in Plugins → AI Command (${bridgeAiConfig.providerLabel})`;
+            return;
+        }
         $("cfg-provider").value = aiConfig.provider || "gemini";
         $("cfg-model").value = aiConfig.model || "";
         $("cfg-key").value = aiConfig.apiKey || "";
         aiModelLabel.textContent = aiConfig.apiKey && aiConfig.model ? `${aiConfig.provider} · ${aiConfig.model}` : "Tap API to add key";
     }
+    $("ai-model-select")?.addEventListener("change", async e => {
+        if (!bridge) return;
+        const nextModel = e.target.value;
+        if (!nextModel) return;
+        try {
+            bridgeAiConfig = await bridge.setModel(nextModel);
+            refreshAiHeader();
+            showToast(`Model set to ${nextModel}`);
+        } catch { /* ignore */ }
+    });
     $("btn-ai-cfg").addEventListener("click", () => { $("ai-config-bar").hidden = !$("ai-config-bar").hidden; });
     $("btn-cfg-save").addEventListener("click", () => {
         aiConfig = {
@@ -812,6 +871,11 @@ div[class*="channelTextArea_"] {
 
     // AI Provider caller (mirrors Cordium Mobile providers.ts)
     async function callAi(messages, signal) {
+        if (bridge) {
+            const res = await bridge.runAiChat(messages);
+            if (!res || !res.ok) throw new Error(res?.error || "AI Command request failed.");
+            return String(res.text || "");
+        }
         const key = (aiConfig.apiKey || "").replace(/^Bearer\s+/i, "").trim();
         const model = (aiConfig.model || "").trim();
         const p = aiConfig.provider || "gemini";
@@ -910,13 +974,16 @@ RULES:
 TOOLS:
 - <list_skills />
 - <load_skill name="..." />
+- <inspect_layout /> — dumps live running Discord layout, theme, channel & verified icon names
+- <parse_ui /> — dumps semantic live Discord surface, token & asset tree
+- <get_css_vars filter="..." /> — reads real live resolved Discord theme tokens
+- <query_assets filter="..." /> — searches real icon assets present in this Discord APK build
 - <read_css />
-- <get_css_vars />
 - <verify_css>/* css */</verify_css>
 - <patch_css><find>old</find><replace>new</replace></patch_css>
 - <apply_css mode="append|replace">/* css */</apply_css>`;
 
-    const TOOL_NAMES = "list_skills|load_skill|read_css|get_css_vars|verify_css|patch_css|apply_css";
+    const TOOL_NAMES = "list_skills|load_skill|inspect_layout|parse_ui|get_css_vars|query_assets|read_css|verify_css|patch_css|apply_css";
     const stripThink = s => String(s || "").replace(/<(think|thinking|reasoning)[\s\S]*?<\/\1\s*>/gi, "").replace(/<(think|thinking|reasoning)[\s\S]*$/i, "");
     const extractThoughts = s => {
         const out = [];
@@ -941,7 +1008,7 @@ TOOLS:
     };
     const stripTools = s => stripThink(s).replace(new RegExp(`<(${TOOL_NAMES})(\\s[^>]*)?(?:\\/>|>([\\s\\S]*?)<\\/\\1>)`, "gi"), "").trim();
 
-    function execTool(call) {
+    async function execTool(call) {
         if (call.name === "list_skills") {
             return { ok: true, summary: `${SKILLS.length} skills`, xml: `<tool_result ok="true">${JSON.stringify(SKILLS.map(s => ({ name: s.name, shortDesc: s.shortDesc })))}</tool_result>` };
         }
@@ -950,10 +1017,35 @@ TOOLS:
             if (!sk) return { ok: false, summary: "not found", xml: `<tool_result ok="false">Unknown skill</tool_result>` };
             return { ok: true, summary: sk.name, detail: sk.body, xml: `<tool_result ok="true" skill="${sk.name}">\n${sk.body}\n</tool_result>` };
         }
+        if (call.name === "inspect_layout") {
+            if (bridge) {
+                const layout = await bridge.inspectLayout();
+                return { ok: true, summary: `${layout.theme} · live`, xml: `<tool_result ok="true">${JSON.stringify(layout)}</tool_result>` };
+            }
+            return { ok: true, summary: "preview only", xml: `<tool_result ok="true">Standalone preview mode (no live Cordium bridge).</tool_result>` };
+        }
+        if (call.name === "parse_ui") {
+            if (bridge) {
+                const ui = await bridge.parseUi();
+                return { ok: true, summary: `${ui.nodeCount || 0} nodes`, detail: ui.tree, xml: `<tool_result ok="true">${JSON.stringify(ui)}</tool_result>` };
+            }
+            return { ok: true, summary: "preview only", xml: `<tool_result ok="true">Standalone preview mode (no live Cordium bridge).</tool_result>` };
+        }
+        if (call.name === "query_assets") {
+            if (bridge) {
+                const res = await bridge.queryAssets(call.attrs.filter || call.body || "", Number(call.attrs.limit) || 40);
+                return { ok: true, summary: `${res.count} icons`, xml: `<tool_result ok="true">${JSON.stringify(res)}</tool_result>` };
+            }
+            return { ok: false, summary: "no bridge", xml: `<tool_result ok="false">query_assets requires live Cordium bridge.</tool_result>` };
+        }
         if (call.name === "read_css") {
             return { ok: true, summary: `${getCss().split("\n").length} lines`, xml: `<tool_result ok="true">\n${getCss()}\n</tool_result>` };
         }
         if (call.name === "get_css_vars") {
+            if (bridge) {
+                const live = await bridge.getCssVars(call.attrs.filter || call.body || "");
+                return { ok: true, summary: `${live.count} live`, xml: `<tool_result ok="true">${JSON.stringify(live)}</tool_result>` };
+            }
             const c = compileCssToTheme(getCss());
             return { ok: true, summary: `${c.mappedCount} mapped`, xml: `<tool_result ok="true">${JSON.stringify(c.vars)}</tool_result>` };
         }
@@ -1045,7 +1137,14 @@ TOOLS:
         if (busy) return;
         const text = aiInput.value.trim();
         if (!text && !pendingImages.length) return;
-        if (!aiConfig.apiKey) {
+        if (bridge) {
+            bridgeAiConfig = await bridge.getAiConfig();
+            refreshAiHeader();
+            if (!bridgeAiConfig.hasKey) {
+                showToast("Configure API key in Plugins → AI Command first");
+                return;
+            }
+        } else if (!aiConfig.apiKey) {
             $("ai-config-bar").hidden = false;
             showToast("Add your API key first");
             return;
@@ -1058,6 +1157,7 @@ TOOLS:
 
         memory.push({ role: "user", content: text || "Style based on this image", images: imgs.length ? imgs : undefined, ts: Date.now() });
         writeJson(STORAGE.aiMem, memory.slice(-24));
+        if (bridge) void bridge.setAiMemory(memory.slice(-24)).catch(() => {});
         renderMessages();
 
         const conv = [
@@ -1093,7 +1193,7 @@ TOOLS:
                 const results = [];
                 for (const c of calls) {
                     statusText.textContent = `Running ${c.name}...`;
-                    const r = execTool(c);
+                    const r = await execTool(c);
                     traces.push({ name: c.name, summary: r.summary, ok: r.ok });
                     results.push(r.xml);
                 }
@@ -1101,6 +1201,7 @@ TOOLS:
             }
             memory.push({ role: "assistant", content: finalReply || "Applied CSS updates to the editor.", thoughts, tools: traces, ts: Date.now() });
             writeJson(STORAGE.aiMem, memory.slice(-24));
+            if (bridge) void bridge.setAiMemory(memory.slice(-24)).catch(() => {});
             renderMessages();
         } catch (err) {
             const card = document.createElement("div");
@@ -1118,7 +1219,12 @@ TOOLS:
 
     btnSend.addEventListener("click", () => void handleSend());
     btnStop.addEventListener("click", () => abortCtrl?.abort());
-    $("btn-ai-reset").addEventListener("click", () => { memory = []; writeJson(STORAGE.aiMem, []); renderMessages(); });
+    $("btn-ai-reset").addEventListener("click", () => {
+        memory = [];
+        writeJson(STORAGE.aiMem, []);
+        if (bridge) void bridge.setAiMemory([]).catch(() => {});
+        renderMessages();
+    });
     aiInput.addEventListener("keydown", e => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); void handleSend(); } });
 
     $("btn-attach-image").addEventListener("click", () => $("ai-file-input").click());
@@ -1147,4 +1253,42 @@ TOOLS:
     renderSavedThemes();
     renderMessages();
     initEditor();
+
+    // Hydrate from live Cordium Mobile bridge when embedded inside Discord Android
+    if (bridge) {
+        const saveBtnLabel = $("btn-save-confirm");
+        if (saveBtnLabel) saveBtnLabel.textContent = "Save & Apply Live";
+        const modalSub = document.querySelector("#save-modal .modal-sub");
+        if (modalSub) modalSub.textContent = "Connected to Cordium — saves straight into Themes → QuickCSS Themes and applies colors + custom icons live.";
+
+        bridge.getInitialState().then(async st => {
+            if (st?.aiConfig) {
+                bridgeAiConfig = st.aiConfig;
+                refreshAiHeader();
+            }
+            if (Array.isArray(st?.savedThemes)) {
+                savedThemes = st.savedThemes;
+                renderSavedThemes();
+            }
+            if (Array.isArray(st?.aiMemory)) {
+                memory = st.aiMemory;
+                renderMessages();
+            }
+            if (typeof st?.css === "string" && st.css.trim()) {
+                setCssValue(st.css, false);
+            }
+            setVerifyBadge("Connected", "ok");
+            // Fetch live models list from AI Command provider
+            try {
+                const mRes = await bridge.listModels();
+                const sel = $("ai-model-select");
+                if (sel && mRes?.ok && Array.isArray(mRes.models) && mRes.models.length > 0) {
+                    sel.innerHTML = mRes.models.slice(0, 120).map(m =>
+                        `<option value="${escapeHtml(m)}"${m === bridgeAiConfig?.model ? " selected" : ""}>${escapeHtml(m)}</option>`
+                    ).join("");
+                    sel.hidden = false;
+                }
+            } catch { /* ignore */ }
+        }).catch(() => {});
+    }
 })();
