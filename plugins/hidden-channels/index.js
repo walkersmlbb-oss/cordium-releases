@@ -4,13 +4,38 @@
     var common = vendetta.metro.common;
     var patcher = vendetta.patcher;
     var ui = vendetta.ui;
+    var storage = (vendetta.plugin && vendetta.plugin.storage) || {};
     var React = common.React;
     var RN = common.ReactNative;
     var View = RN.View, Text = RN.Text, Pressable = RN.Pressable, ScrollView = RN.ScrollView;
 
+    if (typeof storage.hideObfuscated !== "boolean") storage.hideObfuscated = false;
+
     var unpatches = [];
     var EXCLUDED = [1, 3, 4]; // DM, GROUP_DM, GUILD_CATEGORY
     var VIEW_CHANNEL = (common.constants && common.constants.Permissions && common.constants.Permissions.VIEW_CHANNEL) || (typeof BigInt === "function" ? BigInt(1024) : 1024);
+
+    function isViewChannelPerm(perm) {
+        if (perm == null) return false;
+        if (perm === VIEW_CHANNEL || perm === 1024) return true;
+        try {
+            if (typeof BigInt === "function" && perm === BigInt(1024)) return true;
+        } catch (e) {}
+        try {
+            if (typeof perm === "object") {
+                if (typeof perm.equals === "function" && perm.equals(VIEW_CHANNEL)) return true;
+                if (perm.low === 1024 && !perm.high) return true;
+                if (typeof perm.toString === "function" && perm.toString() === "1024") return true;
+            }
+        } catch (e) {}
+        return false;
+    }
+
+    function isObfuscatedStub(ch) {
+        if (!ch) return false;
+        var name = String(ch.name || "").trim().toLowerCase();
+        return !name || name === "no access" || name === "hidden" || ch.isObfuscated === true;
+    }
 
     function snowflakeToDate(id) {
         try {
@@ -58,6 +83,7 @@
 
     function HiddenInfo(props) {
         var ch = props.channel || {};
+        var obfuscated = isObfuscatedStub(ch);
         var created = snowflakeToDate(ch.id);
         var lastMsg = snowflakeToDate(ch.lastMessageId || ch.last_message_id);
         var lastPin = ch.lastPinTimestamp || ch.last_pin_timestamp ? new Date(ch.lastPinTimestamp || ch.last_pin_timestamp) : null;
@@ -91,7 +117,13 @@
             ScrollView,
             { style: { flex: 1 }, contentContainerStyle: { padding: 16, justifyContent: "center" } },
             React.createElement(Text, { style: { fontSize: 20, fontWeight: "600", color: textColor, marginBottom: 4 } }, "This channel is hidden"),
-            React.createElement(Text, { style: { fontSize: 13, color: mutedColor, marginBottom: 16 } }, "Tap any field below to copy."),
+            React.createElement(
+                Text,
+                { style: { fontSize: 13, color: mutedColor, marginBottom: 16 } },
+                obfuscated
+                    ? "Discord hid this channel's name server-side ('No Access'). Tap any field below to copy."
+                    : "Tap any field below to copy."
+            ),
             React.createElement(
                 View,
                 {
@@ -107,9 +139,10 @@
                     View,
                     { style: { paddingVertical: 10, paddingHorizontal: 14 } },
                     React.createElement(Text, { style: { fontSize: 12, color: mutedColor, marginBottom: 2 } }, "Channel"),
-                    React.createElement(Text, { style: { fontSize: 14, color: textColor } }, (ch.name ? "#" + ch.name : "Hidden channel"))
+                    React.createElement(Text, { style: { fontSize: 14, color: textColor } }, obfuscated ? "No Access (hidden server-side)" : ("#" + ch.name))
                 ),
-                row("Topic", ch.topic || "No topic."),
+                row("Channel ID", String(ch.id || "Unknown"), String(ch.id || "")),
+                row("Topic", ch.topic || (obfuscated ? "Hidden by Discord server" : "No topic.")),
                 row("Created", fmtDate(created), ch.id),
                 row("Last message", lastMsg ? fmtDate(lastMsg) : "No messages.", ch.lastMessageId || ch.last_message_id),
                 row("Last pin", lastPin ? fmtDate(lastPin) : "No pins.", lastPin ? String(lastPin.getTime()) : "")
@@ -117,18 +150,22 @@
         );
     }
 
+    function permHook(args, res) {
+        var perm = args[0], target = args[1];
+        if (target && target.__cordiumRealCheck) return res;
+        if (res) return res;
+        if (!isViewChannelPerm(perm)) return res;
+        if (storage.hideObfuscated && isObfuscatedStub(target)) return false;
+        return true;
+    }
+
     function onLoad() {
         var ps = getPermissionStore();
         if (ps && typeof ps.can === "function") {
-            unpatches.push(patcher.after("can", ps, function (args, res) {
-                var perm = args[0], target = args[1];
-                if (target && target.__cordiumRealCheck) return res;
-                if (perm === VIEW_CHANNEL) return true;
-                if (typeof perm === "bigint" && typeof VIEW_CHANNEL === "bigint" && (perm & VIEW_CHANNEL) === VIEW_CHANNEL && !res) {
-                    return true;
-                }
-                return res;
-            }));
+            unpatches.push(patcher.after("can", ps, permHook));
+        }
+        if (ps && typeof ps.canBasicChannel === "function") {
+            unpatches.push(patcher.after("canBasicChannel", ps, permHook));
         }
 
         var nav = metro.findByProps("transitionToGuild") || metro.findByProps("transitionTo");
@@ -164,7 +201,41 @@
         }
     }
 
-    exports.default = { onLoad: onLoad, onUnload: onUnload };
+    function Settings() {
+        var Forms = ui.components && ui.components.Forms;
+        var st = React.useState(Boolean(storage.hideObfuscated));
+        var hideObf = st[0], setHideObf = st[1];
+        if (Forms && Forms.FormSwitchRow) {
+            return React.createElement(
+                ScrollView,
+                { style: { flex: 1 } },
+                React.createElement(Forms.FormSwitchRow, {
+                    label: "Hide 'No Access' stubs",
+                    subLabel: "Skip channels whose names Discord hides server-side",
+                    value: hideObf,
+                    onValueChange: function (v) {
+                        storage.hideObfuscated = Boolean(v);
+                        setHideObf(Boolean(v));
+                    }
+                })
+            );
+        }
+        return React.createElement(
+            Pressable,
+            {
+                onPress: function () {
+                    var next = !storage.hideObfuscated;
+                    storage.hideObfuscated = next;
+                    setHideObf(next);
+                },
+                style: { padding: 16 }
+            },
+            React.createElement(Text, { style: { fontSize: 14, color: "#f2f3f5" } },
+                "Hide 'No Access' stubs: " + (hideObf ? "ON" : "OFF"))
+        );
+    }
+
+    exports.default = { onLoad: onLoad, onUnload: onUnload, settings: Settings };
     Object.defineProperty(exports, "__esModule", { value: true });
     return exports;
 })({}, vendetta)
