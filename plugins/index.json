@@ -1,5 +1,398 @@
 {
   "name": "Cordium Mobile Plugins",
-  "description": "Official Cordium Android plugin store endpoint. Add plugin objects below.",
-  "plugins": []
+  "description": "Curated store: 2 Cordium-fixed plugins + 63 live Vendetta plugins (filtered out 45 dead 404 entries).",
+  "plugins": [
+    {
+      "url": "https://raw.githubusercontent.com/walkersmlbb-oss/cordium-releases/main/plugins/hidden-channels/",
+      "name": "Hidden Channels (Cordium Fix)",
+      "description": "Fixed for Discord Android 359+. View hidden channel metadata (topic, creation date, last message, last pin).",
+      "authors": "Leon⛧, c10udburst",
+      "version": "1.0.0-fix"
+    },
+    {
+      "url": "https://raw.githubusercontent.com/walkersmlbb-oss/cordium-releases/main/plugins/typing-avatars/",
+      "name": "Typing Avatars (Cordium Fix)",
+      "description": "Fixed for Discord Android 359+. Run /typing to see avatars of everyone typing right now.",
+      "authors": "Leon⛧, fierdetta",
+      "version": "1.0.0-fix"
+    },
+    {
+      "url": "https://fres621.github.io/vendetta-plugins/AltMediaPicker/",
+      "name": "AltMediaPicker",
+      "description": "Use an alternative media picker when sending attachments.",
+      "authors": "fres"
+    },
+    {
+      "url": "https://fres621.github.io/vendetta-plugins/AlwaysTrust/",
+      "name": "AlwaysTrust",
+      "description": "Remove untrusted link confirmation.",
+      "authors": "fres"
+    },
+    {
+      "url": "https://maisymoe.github.io/strife/AnonymousFileNames/",
+      "name": "AnonymousFileNames",
+      "description": "Randomises file names before you upload them.",
+      "authors": "maisy"
+    },
+    {
+      "url": "https://github.com/acquitelol/better-chat-gestures/releases/latest/download/",
+      "name": "BetterChatGestures",
+      "description": "Adds several new gestures in the chat :3",
+      "authors": "Rosie<3"
+    },
+    {
+      "url": "https://fres621.github.io/vendetta-plugins/BetterFolders/",
+      "name": "BetterFolders",
+      "description": "Hide server icons in collapsed folders | Automatically collapse folders as you open different ones",
+      "authors": "fres"
+    },
+    {
+      "url": "https://fres621.github.io/vendetta-plugins/BetterSearch/",
+      "name": "BetterSearch",
+      "description": "Improves the Discord message search feature. (Tap the page number to change)",
+      "authors": "fres"
+    },
+    {
+      "url": "https://redstonekasi.github.io/vendetta-plugins/audiofix/",
+      "name": "Blueooth Audio Fix",
+      "description": "Prevents discord from enabling handsfree mode while in a call",
+      "authors": "redstonekasi"
+    },
+    {
+      "url": "https://aeongdesu.github.io/vdplugins/BypassNSFWGate/",
+      "name": "BypassNSFWGate",
+      "description": "I don't know about tos",
+      "authors": "sapphire"
+    },
+    {
+      "url": "https://aeongdesu.github.io/vdplugins/ClientThemes/",
+      "name": "ClientThemes",
+      "description": "it loads theme after startup",
+      "authors": "sapphire"
+    },
+    {
+      "url": "https://martinz64.github.io/vendetta-plugins/CopyRoleColor/",
+      "name": "CopyRoleColor",
+      "description": "Copy a role's color as hex by long pressing it",
+      "authors": "MSMA"
+    },
+    {
+      "url": "https://c10udburst-discord.github.io/vendetta-plugins/create-webhooks/",
+      "name": "Create webhooks",
+      "description": "Create webhooks from the webhook management screen",
+      "authors": "cloudburst"
+    },
+    {
+      "url": "https://fierdetta.github.io/custom-timestamps/",
+      "name": "Custom Timestamps",
+      "description": "Customize the format of timestamps in chat.",
+      "authors": "Fiery"
+    },
+    {
+      "url": "https://dziurwa14.github.io/vendetta-plugins/customVoiceMessages/",
+      "name": "Custom Voice Messages",
+      "description": "Allows Sending any audio as a voice message",
+      "authors": "Dziurwa"
+    },
+    {
+      "url": "https://aeongdesu.github.io/vdplugins/Dashless/",
+      "name": "Dashless",
+      "description": "Port of enmity plugin",
+      "authors": "sapphire"
+    },
+    {
+      "url": "https://decor-discord.github.io/vendetta-plugin/",
+      "name": "Decor",
+      "description": "Create and use your own custom avatar decorations, or pick your favorite from the presets.",
+      "authors": "Fiery"
+    },
+    {
+      "url": "https://c10udburst-discord.github.io/vendetta-plugins/delete-embeds/",
+      "name": "Delete embeds",
+      "description": "Adds a msg sheet option to suppress embeds.",
+      "authors": "cloudburst"
+    },
+    {
+      "url": "https://redstonekasi.github.io/vendetta-plugins/devkitplus/",
+      "name": "devkitplus",
+      "description": "Various tools of varying degree of usefulness.",
+      "authors": "redstonekasi"
+    },
+    {
+      "url": "https://aeongdesu.github.io/vdplugins/Dislate/",
+      "name": "Dislate Lite",
+      "description": "Translates text into a desired language.",
+      "authors": "Acquite <3, sapphire :>"
+    },
+    {
+      "url": "https://maisymoe.github.io/strife/Experiments/",
+      "name": "Experiments",
+      "description": "Enable Discord's developer features.",
+      "authors": "maisy"
+    },
+    {
+      "url": "https://ryan-0324.github.io/vendetta-plugins/FakeProfileThemesAndEffects/",
+      "name": "FakeProfileThemesAndEffects",
+      "description": "Allows profile theming and the usage of profile effects by hiding the colors and effect ID in your About Me using invisible, zero-width characters",
+      "authors": "ryan"
+    },
+    {
+      "url": "https://fres621.github.io/vendetta-plugins/FileContentPreview/",
+      "name": "FileContentPreview",
+      "description": "Allows you to preview the contents of text files in the app.",
+      "authors": "fres"
+    },
+    {
+      "url": "https://martinz64.github.io/vendetta-plugins/FileSizeOnPicker/",
+      "name": "FileSizeOnPicker",
+      "description": "Show the file sizes in the media picker",
+      "authors": "MSMA"
+    },
+    {
+      "url": "https://aeongdesu.github.io/vdplugins/FirstMessage/",
+      "name": "FirstMessage",
+      "description": "Tired of scrolling to first message? /firstmessage",
+      "authors": "sapphire"
+    },
+    {
+      "url": "https://twnlink.github.io/vendetta-plugins/FreeProfileColors/",
+      "name": "Free Profile Colors",
+      "description": "Give yourself Nitro profile colors without Nitro!",
+      "authors": "toonlink"
+    },
+    {
+      "url": "https://dziurwa14.github.io/vendetta-plugins/Freecons/",
+      "name": "Freecons",
+      "description": "Free app icons",
+      "authors": "Dziurwa"
+    },
+    {
+      "url": "https://maisymoe.github.io/strife/Freemoji/",
+      "name": "Freemoji",
+      "description": "Allows you to use Nitro emoji without Nitro.",
+      "authors": "maisy"
+    },
+    {
+      "url": "https://aliernfrog.github.io/vd-plugins/FreeStickers/",
+      "name": "FreeStickers",
+      "description": "Lets you use stickers without Nitro.",
+      "authors": "aliernfrog, Cristiandis"
+    },
+    {
+      "url": "https://plugins.obamabot.me/vendetta-plugins/globalBadges/",
+      "name": "Global Badges",
+      "description": "Add badges from other clients to your profile or other users' profiles.",
+      "authors": "Wolfie, thororen"
+    },
+    {
+      "url": "https://janisslsm.github.io/vdplugins/HideCallButtons/",
+      "name": "Hide call buttons",
+      "description": "Hides call buttons from dms, user profiles and vcs",
+      "authors": "John"
+    },
+    {
+      "url": "https://zykrah.github.io/vendetta-plugins/HideBlockedMessages/",
+      "name": "HideBlockedMessages",
+      "description": "A plugin that removes the `X blocked message/s` prompt from chat.",
+      "authors": "Zykrah"
+    },
+    {
+      "url": "https://mystravil.github.io/vendetta-plugins/HideMessages/",
+      "name": "HideMessages",
+      "description": "A Vendetta plugin for hiding messages locally.",
+      "authors": "MYSTRAVIL"
+    },
+    {
+      "url": "https://redstonekasi.github.io/vendetta-plugins/saucenao/",
+      "name": "Image search",
+      "description": "Quickly open an image in various reverse image search services",
+      "authors": "redstonekasi"
+    },
+    {
+      "url": "https://aliernfrog.github.io/vd-plugins/JumpTo/",
+      "name": "JumpTo",
+      "description": "Lets you jump to referenced messages and beginning of forum posts.",
+      "authors": "aliernfrog"
+    },
+    {
+      "url": "https://fres621.github.io/vendetta-plugins/LastMessage/",
+      "name": "LastMessageDate",
+      "description": "View the last time someone has sent a message.",
+      "authors": "fres"
+    },
+    {
+      "url": "https://redstonekasi.github.io/vendetta-plugins/message-logger/",
+      "name": "Message Logger",
+      "description": "Temporarily logs deletions for moderation purposes",
+      "authors": "redstonekasi"
+    },
+    {
+      "url": "https://carince.github.io/VendettaPlugins/muteNewGuilds/",
+      "name": "Mute New Guilds",
+      "description": "Automatically mutes newly joined guilds. Ported from Vencord",
+      "authors": "carince, Glitch, Nuckyz"
+    },
+    {
+      "url": "https://redstonekasi.github.io/vendetta-plugins/no-embed-copy/",
+      "name": "No Embed Copy",
+      "description": "Makes pressing on an embed no longer copy it's content.",
+      "authors": "redstonekasi"
+    },
+    {
+      "url": "https://redstonekasi.github.io/vendetta-plugins/no-typing/",
+      "name": "No typing",
+      "description": "Hides your typing status from others.",
+      "authors": "redstonekasi"
+    },
+    {
+      "url": "https://meqativ.github.io/dumsane/NoBandwidthKick/",
+      "name": "NoBandwidthKick",
+      "description": "Disables the bandwidth kicks. eg when you're alone in a DM vc for a while\n(ported from an enmity plugin)",
+      "authors": "mafu, meqativ :3"
+    },
+    {
+      "url": "https://martinz64.github.io/vendetta-plugins/NoCompression/",
+      "name": "NoCompression",
+      "description": "Prevents Discord from compressing files when uploading",
+      "authors": "MSMA"
+    },
+    {
+      "url": "https://meqativ.github.io/dumsane/NoDelete/",
+      "name": "NoDelete",
+      "description": "Keeps deleted messages, untill you dismiss them or restart the app",
+      "authors": "meqativ :3"
+    },
+    {
+      "url": "https://maisymoe.github.io/strife/NoTrack/",
+      "name": "NoTrack",
+      "description": "Disable Discord's tracking.",
+      "authors": "maisy"
+    },
+    {
+      "url": "https://plugins.obamabot.me/vendetta-plugins/osu/",
+      "name": "Osu! Stats",
+      "description": "Check someone stats or recent games they have played.",
+      "authors": "Wolfkid"
+    },
+    {
+      "url": "https://plugins.obamabot.me/vendetta-plugins/petpet/",
+      "name": "petPet",
+      "description": "pet someone P.",
+      "authors": "Wolfie, cocobo1"
+    },
+    {
+      "url": "https://redstonekasi.github.io/vendetta-plugins/picture-links/",
+      "name": "Picture Links",
+      "description": "Allows you to click on profile pictures and banners.",
+      "authors": "redstonekasi"
+    },
+    {
+      "url": "https://maisymoe.github.io/strife/PinSettings/",
+      "name": "PinSettings",
+      "description": "Allows pinning plugin settings to User Settings.",
+      "authors": "maisy"
+    },
+    {
+      "url": "https://martinz64.github.io/vendetta-plugins/PlatformIndicators/",
+      "name": "PlatformIndicators",
+      "description": "Adds platform indicators (Desktop, Mobile, Web...) to users",
+      "authors": "MSMA"
+    },
+    {
+      "url": "https://github.com/acquitelol/vd-pronoun-db/releases/latest/download/",
+      "name": "PronounDB",
+      "description": "A plugin to display people's pronouns as a Bot Tag.",
+      "authors": "Rosie<3"
+    },
+    {
+      "url": "https://redstonekasi.github.io/vendetta-plugins/realmoji/",
+      "name": "Realmoji",
+      "description": "Makes freemojis real",
+      "authors": "redstonekasi"
+    },
+    {
+      "url": "https://fres621.github.io/vendetta-plugins/RoleColorEverywhere/",
+      "name": "RoleColorEverywhere",
+      "description": "Displays the top role color in more places.",
+      "authors": "fres"
+    },
+    {
+      "url": "https://aeongdesu.github.io/vdplugins/SlowmodeExtended/",
+      "name": "SlowmodeExtended",
+      "description": "Extends slowmode values",
+      "authors": "sapphire"
+    },
+    {
+      "url": "https://angelix1.github.io/VP/soundbanks/",
+      "name": "SoundBanks v0.0.157",
+      "description": "Plays custom sounds if certain rules match.",
+      "authors": "Angel~"
+    },
+    {
+      "url": "https://fres621.github.io/vendetta-plugins/SpotifyPreview/",
+      "name": "SpotifyPreview",
+      "description": "Lets you preview (30s of audio) Spotify songs by pressing the links.",
+      "authors": "fres"
+    },
+    {
+      "url": "https://fierdetta.github.io/staff-tags/",
+      "name": "Staff Tags",
+      "description": "Shows extra tags for staff members.",
+      "authors": "Fiery"
+    },
+    {
+      "url": "https://fierdetta.github.io/stealmoji/",
+      "name": "Stealmoji",
+      "description": "Steal emojis on mobile with ease.",
+      "authors": "Fiery, pylix"
+    },
+    {
+      "url": "https://aeongdesu.github.io/vdplugins/StickerUtils/",
+      "name": "StickerUtils",
+      "description": "i love discord!",
+      "authors": "sapphire"
+    },
+    {
+      "url": "https://mugman174.github.io/vendetta-plugins/sysinfo/",
+      "name": "System Info",
+      "description": "Get system information about your device using /sysinfo.",
+      "authors": "mugman"
+    },
+    {
+      "url": "https://fierdetta.github.io/text-replace/",
+      "name": "Text Replace",
+      "description": "Generic text replacement plugin",
+      "authors": "Fiery"
+    },
+    {
+      "url": "https://meqativ.github.io/dumsane/GetToken/",
+      "name": "TokenUtils",
+      "description": "Adds the /token commands",
+      "authors": "meqativ :3"
+    },
+    {
+      "url": "https://aeongdesu.github.io/vdplugins/UserBG/",
+      "name": "UserBG",
+      "description": "https://github.com/Discord-Custom-Covers/usrbg#request-your-own-usrbg",
+      "authors": "sapphire"
+    },
+    {
+      "url": "https://aeongdesu.github.io/vdplugins/UtilCommands/",
+      "name": "UtilCommands",
+      "description": "same as aliucord's core commands",
+      "authors": "sapphire"
+    },
+    {
+      "url": "https://aeongdesu.github.io/vdplugins/ViewRaw/",
+      "name": "ViewRaw",
+      "description": "View raw message data",
+      "authors": "sapphire, Vendicated"
+    },
+    {
+      "url": "https://kyza.github.io/vendetta-plugins/written-numbers/",
+      "name": "Written Numbers",
+      "description": "Makes numbers written.",
+      "authors": "Kyza"
+    }
+  ]
 }
