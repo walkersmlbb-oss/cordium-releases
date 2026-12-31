@@ -368,6 +368,7 @@ div[class*="channelTextArea_"] {
             } else monacoEditor.setValue(next);
         } else {
             fallbackEl.value = next;
+            if (typeof syncGutter === "function") syncGutter();
         }
         onCssChanged(next);
     }
@@ -489,83 +490,164 @@ div[class*="channelTextArea_"] {
         return DEFAULT_STARTER_CSS;
     }
 
-    // Initialize Monaco with cordium-graphite theme (fallback to textarea if offline)
+    // Initialize editor: default to native IME textarea on Android/touch phones (fixes Monaco Backspace/IME bug!)
     const initialCss = loadInitialCss();
     let latestInitialCss = initialCss;
-    function initFallback() {
-        if (usingFallback || monacoEditor) return;
+    const isMobileTouch = /Android|iPhone|iPad|iPod/i.test(navigator.userAgent) ||
+        window.matchMedia("(max-width: 820px), (pointer: coarse)").matches;
+    const nativeWrap = $("native-wrap");
+    const gutterEl = $("editor-gutter");
+    const editorModeBtn = $("btn-editor-mode");
+
+    function syncGutter() {
+        if (!gutterEl) return;
+        const lines = (fallbackEl.value || "").split("\n").length;
+        const nums = [];
+        for (let i = 1; i <= Math.max(1, lines); i++) nums.push(String(i));
+        gutterEl.textContent = nums.join("\n");
+    }
+
+    function updateNativeCursor() {
+        const pos = fallbackEl.selectionStart || 0;
+        const before = fallbackEl.value.slice(0, pos);
+        const ln = before.split("\n").length;
+        const col = pos - before.lastIndexOf("\n");
+        cursorPosEl.textContent = `Ln ${ln}, Col ${col}`;
+    }
+
+    let nativeBound = false;
+    function activateNativeEditor() {
         usingFallback = true;
+        if (monacoEditor) {
+            try { monacoEditor.dispose(); } catch { /* ignore */ }
+            monacoEditor = null;
+        }
         $("container").hidden = true;
+        if (nativeWrap) nativeWrap.hidden = false;
         fallbackEl.hidden = false;
         fallbackEl.value = latestInitialCss;
-        fallbackEl.addEventListener("input", () => onCssChanged(fallbackEl.value));
+        if (editorModeBtn) editorModeBtn.textContent = "Native";
+        if (!nativeBound) {
+            nativeBound = true;
+            fallbackEl.addEventListener("input", () => {
+                latestInitialCss = fallbackEl.value;
+                syncGutter();
+                updateNativeCursor();
+                onCssChanged(fallbackEl.value);
+            });
+            fallbackEl.addEventListener("scroll", () => {
+                if (gutterEl) gutterEl.scrollTop = fallbackEl.scrollTop;
+            });
+            fallbackEl.addEventListener("click", updateNativeCursor);
+            fallbackEl.addEventListener("keyup", updateNativeCursor);
+            fallbackEl.addEventListener("keydown", e => {
+                if (e.key === "Tab") {
+                    e.preventDefault();
+                    const s = fallbackEl.selectionStart;
+                    const end = fallbackEl.selectionEnd;
+                    fallbackEl.value = fallbackEl.value.slice(0, s) + "    " + fallbackEl.value.slice(end);
+                    fallbackEl.selectionStart = fallbackEl.selectionEnd = s + 4;
+                    latestInitialCss = fallbackEl.value;
+                    syncGutter();
+                    onCssChanged(fallbackEl.value);
+                }
+            });
+        }
+        syncGutter();
+        updateNativeCursor();
         onCssChanged(latestInitialCss);
     }
 
-    function initEditor() {
-        const fallbackTimer = setTimeout(initFallback, 4500);
+    function initMonacoEditor() {
+        usingFallback = false;
+        if (nativeWrap) nativeWrap.hidden = true;
+        fallbackEl.hidden = true;
+        $("container").hidden = false;
+        if (editorModeBtn) editorModeBtn.textContent = "Monaco";
+
+        const fallbackTimer = setTimeout(activateNativeEditor, 4500);
+        const mount = monaco => {
+            clearTimeout(fallbackTimer);
+            if (usingFallback) return;
+            monaco.editor.defineTheme("cordium-graphite", {
+                base: "vs-dark",
+                inherit: true,
+                rules: [
+                    { token: "comment", foreground: "6b6b73" },
+                    { token: "tag", foreground: "ededed" },
+                    { token: "attribute.name.css", foreground: "a1a1a6" },
+                    { token: "attribute.value.css", foreground: "ededed" },
+                    { token: "attribute.value.number.css", foreground: "4cc38a" },
+                    { token: "attribute.value.unit.css", foreground: "85858b" },
+                    { token: "attribute.value.hex.css", foreground: "e5a93d" },
+                    { token: "string", foreground: "a9d6b9" },
+                    { token: "keyword", foreground: "c7c7cc" },
+                ],
+                colors: {
+                    "editor.background": "#141415",
+                    "editor.foreground": "#ededed",
+                    "editor.lineHighlightBackground": "#1a1a1d",
+                    "editor.selectionBackground": "#2f3036",
+                    "editorCursor.foreground": "#ededed",
+                    "editorLineNumber.foreground": "#4d4d54",
+                    "editorLineNumber.activeForeground": "#a1a1a6",
+                    "editorGutter.background": "#141415",
+                    "editorWidget.background": "#19191b",
+                    "editorWidget.border": "#2a2a2e",
+                },
+            });
+            monacoEditor = monaco.editor.create($("container"), {
+                value: latestInitialCss,
+                language: "css",
+                theme: "cordium-graphite",
+                fontFamily: '"JetBrains Mono", "Cascadia Code", Consolas, monospace',
+                fontSize: 13,
+                lineHeight: 21,
+                tabSize: 4,
+                minimap: { enabled: false },
+                smoothScrolling: true,
+                automaticLayout: true,
+                padding: { top: 14, bottom: 14 },
+                scrollBeyondLastLine: false,
+                wordWrap: "on",
+                editContext: false,
+            });
+            monacoEditor.onDidChangeCursorPosition(e => {
+                cursorPosEl.textContent = `Ln ${e.position.lineNumber}, Col ${e.position.column}`;
+            });
+            monacoEditor.onDidChangeModelContent(() => {
+                latestInitialCss = monacoEditor.getValue();
+                onCssChanged(latestInitialCss);
+            });
+            onCssChanged(latestInitialCss);
+        };
+
+        if (window.monaco) {
+            mount(window.monaco);
+            return;
+        }
         const s = document.createElement("script");
         s.src = "https://cdn.jsdelivr.net/npm/monaco-editor@0.52.2/min/vs/loader.js";
         s.async = true;
-        s.onerror = () => { clearTimeout(fallbackTimer); initFallback(); };
+        s.onerror = () => { clearTimeout(fallbackTimer); activateNativeEditor(); };
         s.onload = () => {
             try {
                 window.require.config({ paths: { vs: "https://cdn.jsdelivr.net/npm/monaco-editor@0.52.2/min/vs" } });
-                window.require(["vs/editor/editor.main"], monaco => {
-                    clearTimeout(fallbackTimer);
-                    if (usingFallback) return;
-                    monaco.editor.defineTheme("cordium-graphite", {
-                        base: "vs-dark",
-                        inherit: true,
-                        rules: [
-                            { token: "comment", foreground: "6b6b73" },
-                            { token: "tag", foreground: "ededed" },
-                            { token: "attribute.name.css", foreground: "a1a1a6" },
-                            { token: "attribute.value.css", foreground: "ededed" },
-                            { token: "attribute.value.number.css", foreground: "4cc38a" },
-                            { token: "attribute.value.unit.css", foreground: "85858b" },
-                            { token: "attribute.value.hex.css", foreground: "e5a93d" },
-                            { token: "string", foreground: "a9d6b9" },
-                            { token: "keyword", foreground: "c7c7cc" },
-                        ],
-                        colors: {
-                            "editor.background": "#141415",
-                            "editor.foreground": "#ededed",
-                            "editor.lineHighlightBackground": "#1a1a1d",
-                            "editor.selectionBackground": "#2f3036",
-                            "editorCursor.foreground": "#ededed",
-                            "editorLineNumber.foreground": "#4d4d54",
-                            "editorLineNumber.activeForeground": "#a1a1a6",
-                            "editorGutter.background": "#141415",
-                            "editorWidget.background": "#19191b",
-                            "editorWidget.border": "#2a2a2e",
-                        },
-                    });
-                    monacoEditor = monaco.editor.create($("container"), {
-                        value: latestInitialCss,
-                        language: "css",
-                        theme: "cordium-graphite",
-                        fontFamily: '"JetBrains Mono", "Cascadia Code", Consolas, monospace',
-                        fontSize: 13,
-                        lineHeight: 21,
-                        tabSize: 4,
-                        minimap: { enabled: false },
-                        smoothScrolling: true,
-                        automaticLayout: true,
-                        padding: { top: 14, bottom: 14 },
-                        scrollBeyondLastLine: false,
-                        wordWrap: "on",
-                    });
-                    monacoEditor.onDidChangeCursorPosition(e => {
-                        cursorPosEl.textContent = `Ln ${e.position.lineNumber}, Col ${e.position.column}`;
-                    });
-                    monacoEditor.onDidChangeModelContent(() => onCssChanged(monacoEditor.getValue()));
-                    onCssChanged(latestInitialCss);
-                });
-            } catch { clearTimeout(fallbackTimer); initFallback(); }
+                window.require(["vs/editor/editor.main"], m => { window.monaco = m; mount(m); });
+            } catch { clearTimeout(fallbackTimer); activateNativeEditor(); }
         };
         document.head.appendChild(s);
     }
+
+    function initEditor() {
+        if (isMobileTouch) activateNativeEditor();
+        else initMonacoEditor();
+    }
+
+    editorModeBtn?.addEventListener("click", () => {
+        if (usingFallback) initMonacoEditor();
+        else activateNativeEditor();
+    });
 
     // Saved Themes rendering
     function renderSavedThemes() {
@@ -976,8 +1058,8 @@ TOOLS:
 - <load_skill name="..." />
 - <inspect_layout /> — dumps live running Discord layout, theme, channel & verified icon names
 - <parse_ui /> — dumps semantic live Discord surface, token & asset tree
-- <get_css_vars filter="..." /> — reads real live resolved Discord theme tokens
-- <query_assets filter="..." /> — searches real icon assets present in this Discord APK build
+- <get_css_vars filter="..." limit="100" offset="0" /> — dumps ALL live Discord SemanticColor, RawColor, TextStyleSheet typography & layout tokens (paginated)
+- <query_assets filter="..." limit="60" offset="0" /> — browses ALL registered icon assets in this Discord APK build (paginated with totalMatching & hasMore)
 - <read_css />
 - <verify_css>/* css */</verify_css>
 - <patch_css><find>old</find><replace>new</replace></patch_css>
@@ -1033,8 +1115,12 @@ TOOLS:
         }
         if (call.name === "query_assets") {
             if (bridge) {
-                const res = await bridge.queryAssets(call.attrs.filter || call.body || "", Number(call.attrs.limit) || 40);
-                return { ok: true, summary: `${res.count} icons`, xml: `<tool_result ok="true">${JSON.stringify(res)}</tool_result>` };
+                const res = await bridge.queryAssets(
+                    call.attrs.filter || call.body || "",
+                    Number(call.attrs.limit) || 60,
+                    Number(call.attrs.offset) || 0
+                );
+                return { ok: true, summary: `${res.returned ?? res.count}/${res.totalMatching ?? res.count} icons`, xml: `<tool_result ok="true">${JSON.stringify(res)}</tool_result>` };
             }
             return { ok: false, summary: "no bridge", xml: `<tool_result ok="false">query_assets requires live Cordium bridge.</tool_result>` };
         }
@@ -1043,8 +1129,12 @@ TOOLS:
         }
         if (call.name === "get_css_vars") {
             if (bridge) {
-                const live = await bridge.getCssVars(call.attrs.filter || call.body || "");
-                return { ok: true, summary: `${live.count} live`, xml: `<tool_result ok="true">${JSON.stringify(live)}</tool_result>` };
+                const live = await bridge.getCssVars(
+                    call.attrs.filter || call.body || "",
+                    Number(call.attrs.limit) || 100,
+                    Number(call.attrs.offset) || 0
+                );
+                return { ok: true, summary: `${live.returned ?? live.count}/${live.totalMatching ?? live.count} tokens`, xml: `<tool_result ok="true">${JSON.stringify(live)}</tool_result>` };
             }
             const c = compileCssToTheme(getCss());
             return { ok: true, summary: `${c.mappedCount} mapped`, xml: `<tool_result ok="true">${JSON.stringify(c.vars)}</tool_result>` };
@@ -1256,6 +1346,18 @@ TOOLS:
 
     // Hydrate from live Cordium Mobile bridge when embedded inside Discord Android
     if (bridge) {
+        const sheetBtn = $("btn-sheet-mode");
+        const isSheetNow = new URLSearchParams(location.search).get("sheet") === "1";
+        if (sheetBtn) {
+            sheetBtn.hidden = false;
+            sheetBtn.classList.toggle("is-active", isSheetNow);
+            sheetBtn.title = isSheetNow ? "Expand to full-screen" : "Switch to floating half-sheet over Discord";
+            const labelSpan = sheetBtn.querySelector("span");
+            if (labelSpan) labelSpan.textContent = isSheetNow ? "Full" : "Sheet";
+            sheetBtn.addEventListener("click", () => {
+                void bridge.setSheetMode(isSheetNow ? "full" : "sheet");
+            });
+        }
         const saveBtnLabel = $("btn-save-confirm");
         if (saveBtnLabel) saveBtnLabel.textContent = "Save & Apply Live";
         const modalSub = document.querySelector("#save-modal .modal-sub");
