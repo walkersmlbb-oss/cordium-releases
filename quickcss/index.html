@@ -75,6 +75,7 @@
     <nav id="mobile-tabs" aria-label="Studio panels">
         <button type="button" class="mtab is-active" data-mview="editor">Editor</button>
         <button type="button" class="mtab" data-mview="preview">Preview</button>
+        <button type="button" class="mtab" data-mview="icons">Icons</button>
         <button type="button" class="mtab" data-mview="agent">Agent</button>
         <button type="button" class="mtab" data-mview="saved">Saved</button>
     </nav>
@@ -105,6 +106,7 @@
             <div id="side-tabs">
                 <div class="side-seg" role="tablist">
                     <button type="button" class="side-tab is-active" data-stab="preview">Preview</button>
+                    <button type="button" class="side-tab" data-stab="icons">Icons</button>
                     <button type="button" class="side-tab" data-stab="agent">Agent</button>
                     <button type="button" class="side-tab" data-stab="saved">Saved</button>
                 </div>
@@ -126,6 +128,40 @@
                         Edit <code>:root</code> Discord variables on the left to update both this live Shadow DOM preview and the compiled Android theme tokens below. Clicking <strong>Save</strong> saves to browser cache and copies a 1-tap payload for Cordium Mobile → Themes → QuickCSS Themes.
                     </div>
                     <div class="pv-tokens" id="pv-tokens"></div>
+                </div>
+            </section>
+
+            <!-- Custom Icons Studio Panel -->
+            <section class="side-panel" id="panel-icons">
+                <div class="pv-head">
+                    <span class="pv-title">Custom Icons</span>
+                    <button type="button" class="tb-btn tb-btn-danger" id="btn-clear-icons">Clear Icons</button>
+                </div>
+                <div class="pv-body">
+                    <div class="pv-note">
+                        Pick a one-tap icon pack or upload your own PNG/WebP/SVG per Discord icon slot. Built-in icons are rasterized to crisp <strong>64×64 transparent white PNGs</strong> so Android Discord tints them natively.
+                    </div>
+                    <div class="icon-packs-grid" id="icon-packs-grid"></div>
+                    <div class="icon-custom-box">
+                        <div class="cfg-row">
+                            <div class="cfg-field">
+                                <label for="custom-icon-name">Discord Asset Name</label>
+                                <input id="custom-icon-name" type="text" placeholder="e.g. HomeIcon, ChatIcon, BellIcon" />
+                            </div>
+                        </div>
+                        <div class="cfg-row">
+                            <div class="cfg-field">
+                                <label for="custom-icon-url">Image URL (PNG/WebP) or Upload</label>
+                                <input id="custom-icon-url" type="text" placeholder="https://.../icon.png" />
+                            </div>
+                        </div>
+                        <div class="cfg-row" style="justify-content:flex-end;gap:6px">
+                            <input id="custom-icon-file" type="file" accept="image/*,.svg" hidden />
+                            <button type="button" class="tb-btn" id="btn-upload-icon">Upload File</button>
+                            <button type="button" class="tb-btn tb-btn-primary" id="btn-add-icon">Apply Icon</button>
+                        </div>
+                    </div>
+                    <div class="icon-slots-list" id="icon-slots-list"></div>
                 </div>
             </section>
 
@@ -242,6 +278,7 @@
     <div id="toast" hidden></div>
 
     <script src="./skills.js"></script>
+    <script src="./icons.js"></script>
     <script src="./markdown.js"></script>
     <script src="./app.js"></script>
 </body>
