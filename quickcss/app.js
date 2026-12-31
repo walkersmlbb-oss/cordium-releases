@@ -1066,9 +1066,9 @@ ${SKILL_INDEX_TEXT}
 RULES:
 1. Load <load_skill name="discord-theming" /> and <load_skill name="design-examples" /> before writing themes. Load <load_skill name="css-icons" /> whenever the user asks for custom icons.
 2. Put core palette colors in :root { ... } using Discord CSS custom properties (--background-base-lowest, --background-tertiary, --background-secondary, --background-secondary-alt, --background-primary, --background-floating, --channeltextarea-background, --border-subtle, --border-normal, --header-primary, --header-secondary, --text-normal, --text-muted, --interactive-normal, --interactive-hover, --interactive-active, --brand-500) so Cordium Mobile compiles them directly to Android spec 2 JSON! Include /* @name ... */ and /* @description ... */ comments at the top.
-3. For custom icons, write --icon-<AssetName>: url("data:image/svg+xml,..."); (24x24, pure white stroke='%23ffffff') inside :root { ... }. On Save, QuickCSS Studio automatically rasterizes them to 64x64 transparent PNGs for Android Discord!
-4. Apply your CSS via <apply_css mode="replace">...</apply_css> or <patch_css><find>...</find><replace>...</replace></patch_css>.
-5. Keep replies concise. Do NOT emit tool tags or <think> tags in your final answer.
+3. For custom icons, write --icon-<AssetName>: url("data:image/svg+xml,..."); (24x24, pure white stroke='%23ffffff') inside :root { ... }. Verify asset names with <query_assets /> first. On Save, QuickCSS Studio automatically rasterizes them to 64x64 transparent PNGs for Android Discord!
+4. NEVER dump CSS code blocks in chat! ALWAYS write your CSS directly into the editor using <apply_css mode="replace|append">, <patch_css>, or <edit_lines>. After editing the editor, reply with ONLY a concise 2-4 line summary of what changed (no full CSS dump, no tool tags, no <think> tags).
+5. Output plain XML tool tags only (never DSML tags).
 
 TOOLS:
 - <list_skills />
@@ -1077,35 +1077,83 @@ TOOLS:
 - <parse_ui /> — dumps semantic live Discord surface, token & asset tree
 - <get_css_vars filter="..." limit="100" offset="0" /> — dumps ALL live Discord SemanticColor, RawColor, TextStyleSheet typography & layout tokens (paginated)
 - <query_assets filter="..." limit="60" offset="0" /> — browses ALL registered icon assets in this Discord APK build (paginated with totalMatching & hasMore)
-- <read_css />
+- <read_css start="1" end="200" /> — reads the live editor with line numbers
+- <edit_lines start="1" end="20">/* new css */</edit_lines> — replaces 1-indexed inclusive line range in the editor
 - <verify_css>/* css */</verify_css>
 - <patch_css><find>old</find><replace>new</replace></patch_css>
 - <apply_css mode="append|replace">/* css */</apply_css>`;
 
-    const TOOL_NAMES = "list_skills|load_skill|inspect_layout|parse_ui|get_css_vars|query_assets|read_css|verify_css|patch_css|apply_css";
-    const stripThink = s => String(s || "").replace(/<(think|thinking|reasoning)[\s\S]*?<\/\1\s*>/gi, "").replace(/<(think|thinking|reasoning)[\s\S]*$/i, "");
+    const TOOL_NAMES = "list_skills|load_skill|inspect_layout|parse_ui|get_css_vars|query_assets|read_css|edit_lines|verify_css|patch_css|apply_css";
+    const TOOL_NAME_SET = new Set(TOOL_NAMES.split("|"));
+    // Handles DeepSeek DSML tool syntax (<｜DSML｜invoke name="...">) just like PC browser/monaco.ts
+    const DSML_PREFIX = "(?:\\s*[|｜]\\s*)+DSML(?:\\s*[|｜]\\s*)+";
+    const decodeXml = s => String(s || "")
+        .replace(/&quot;/gi, '"').replace(/&#34;/g, '"')
+        .replace(/&apos;/gi, "'").replace(/&#39;/g, "'")
+        .replace(/&lt;/gi, "<").replace(/&gt;/g, ">").replace(/&amp;/gi, "&");
+    const parseAttrs = raw => {
+        const attrs = {};
+        const ar = /([a-zA-Z0-9_-]+)\s*=\s*(?:"([^"]*)"|'([^']*)')/g;
+        let am;
+        while ((am = ar.exec(raw || "")) !== null) attrs[am[1]] = decodeXml(am[2] ?? am[3] ?? "");
+        return attrs;
+    };
+    const stripThink = s => String(s || "").replace(/<(think|thinking|reasoning|thought)[\s\S]*?<\/\1\s*>/gi, "").replace(/<(think|thinking|reasoning|thought)[\s\S]*$/i, "");
     const extractThoughts = s => {
         const out = [];
-        const re = /<(think|thinking|reasoning)>([\s\S]*?)<\/\1\s*>/gi;
+        const re = /<(think|thinking|reasoning|thought)>([\s\S]*?)<\/\1\s*>/gi;
         let m;
         while ((m = re.exec(String(s || ""))) !== null) if (m[2].trim()) out.push(m[2].trim());
         return out;
     };
     const parseTools = s => {
         const clean = stripThink(s);
-        const re = new RegExp(`<(${TOOL_NAMES})(\\s[^>]*)?(?:\\/>|>([\\s\\S]*?)<\\/\\1>)`, "gi");
         const calls = [];
+        // 1. Standard XML tool tags
+        const re = new RegExp(`<(${TOOL_NAMES})(\\s[^>]*)?(?:\\/>|>([\\s\\S]*?)<\\/\\1>)`, "gi");
         let m;
         while ((m = re.exec(clean)) !== null) {
+            const name = m[1].toLowerCase();
+            const rawBody = (m[3] || "").trim();
+            calls.push({ name, attrs: parseAttrs(m[2] || ""), body: name === "patch_css" ? rawBody : decodeXml(rawBody) });
+        }
+        // 2. DeepSeek DSML tool tags
+        const parseDsmlParams = block => {
             const attrs = {};
-            const ar = /([a-zA-Z0-9_-]+)\s*=\s*(?:"([^"]*)"|'([^']*)')/g;
-            let am;
-            while ((am = ar.exec(m[2] || "")) !== null) attrs[am[1]] = am[2] ?? am[3] ?? "";
-            calls.push({ name: m[1].toLowerCase(), attrs, body: (m[3] || "").trim() });
+            const pr = new RegExp(`<${DSML_PREFIX}parameter\\s+([^>]*)>([\\s\\S]*?)<\\/${DSML_PREFIX}parameter\\s*>`, "gi");
+            let pm;
+            while ((pm = pr.exec(block)) !== null) {
+                const pa = parseAttrs(pm[1] || "");
+                if (pa.name) attrs[pa.name] = decodeXml((pm[2] || "").trim());
+            }
+            return { attrs, body: attrs.css || attrs.code || attrs.content || "" };
+        };
+        const dsmlSelf = new RegExp(`<${DSML_PREFIX}invoke\\s+([^>]*?)\\/>`, "gi");
+        const dsmlBlock = new RegExp(`<${DSML_PREFIX}invoke\\s+([^>]*?)(?<!\\/)>([\\s\\S]*?)<\\/${DSML_PREFIX}invoke\\s*>`, "gi");
+        while ((m = dsmlSelf.exec(clean)) !== null) {
+            const ra = parseAttrs(m[1] || "");
+            const name = (ra.name || "").trim().toLowerCase();
+            if (!TOOL_NAME_SET.has(name)) continue;
+            delete ra.name;
+            calls.push({ name, attrs: ra, body: "" });
+        }
+        while ((m = dsmlBlock.exec(clean)) !== null) {
+            const ra = parseAttrs(m[1] || "");
+            const name = (ra.name || "").trim().toLowerCase();
+            if (!TOOL_NAME_SET.has(name)) continue;
+            delete ra.name;
+            const { attrs: pa, body } = parseDsmlParams(m[2] || "");
+            calls.push({ name, attrs: { ...ra, ...pa }, body });
         }
         return calls;
     };
-    const stripTools = s => stripThink(s).replace(new RegExp(`<(${TOOL_NAMES})(\\s[^>]*)?(?:\\/>|>([\\s\\S]*?)<\\/\\1>)`, "gi"), "").trim();
+    const stripTools = s => stripThink(s)
+        .replace(new RegExp(`<(${TOOL_NAMES})(\\s[^>]*)?(?:\\/>|>([\\s\\S]*?)<\\/\\1>)`, "gi"), "")
+        .replace(new RegExp(`<${DSML_PREFIX}invoke\\s+[^>]*>[\\s\\S]*?<\\/${DSML_PREFIX}invoke\\s*>`, "gi"), "")
+        .replace(new RegExp(`<${DSML_PREFIX}parameter\\s+[^>]*>[\\s\\S]*?<\\/${DSML_PREFIX}parameter\\s*>`, "gi"), "")
+        .replace(new RegExp(`<\\/?${DSML_PREFIX}[a-zA-Z0-9_-]*[^>]*>`, "gi"), "")
+        .replace(/<\/?(?:tool_call|function_calls|invoke|parameter)[^>]*>/gi, "")
+        .trim();
 
     async function execTool(call) {
         if (call.name === "list_skills") {
@@ -1142,7 +1190,25 @@ TOOLS:
             return { ok: false, summary: "no bridge", xml: `<tool_result ok="false">query_assets requires live Cordium bridge.</tool_result>` };
         }
         if (call.name === "read_css") {
-            return { ok: true, summary: `${getCss().split("\n").length} lines`, xml: `<tool_result ok="true">\n${getCss()}\n</tool_result>` };
+            const lines = getCss().split("\n");
+            const start = Math.max(1, Number(call.attrs.start || call.attrs.start_line) || 1);
+            const end = Math.min(lines.length, Number(call.attrs.end || call.attrs.end_line) || lines.length);
+            const numbered = lines.slice(start - 1, end).map((l, i) => `${start + i}| ${l}`).join("\n");
+            return { ok: true, summary: `${lines.length} lines`, xml: `<tool_result ok="true" lines="${lines.length}">\n${numbered}\n</tool_result>` };
+        }
+        if (call.name === "edit_lines") {
+            const start = Math.max(1, Number(call.attrs.start || call.attrs.start_line) || 0);
+            const end = Math.max(start, Number(call.attrs.end || call.attrs.end_line) || start);
+            if (!start) return { ok: false, summary: "bad range", xml: `<tool_result ok="false">Missing start line</tool_result>` };
+            const cur = getCss();
+            const lines = cur ? cur.split("\n") : [];
+            const repl = call.body.replace(/^```css\s*|\s*```$/gi, "");
+            const replLines = repl ? repl.split("\n") : [];
+            const next = [...lines.slice(0, Math.min(start, lines.length + 1) - 1), ...replLines, ...lines.slice(Math.min(end, lines.length))].join("\n").trimEnd() + "\n";
+            setCssValue(next, true);
+            const c = compileCssToTheme(next);
+            showToast(`Updated lines ${start}-${end} (${c.semCount} tokens)`);
+            return { ok: true, applied: true, summary: `L${start}-${end}`, xml: `<tool_result ok="true">Replaced lines ${start}-${end} in editor (${c.semCount} Android tokens live, ${c.iconCount} icons).</tool_result>` };
         }
         if (call.name === "get_css_vars") {
             if (bridge) {
@@ -1170,14 +1236,16 @@ TOOLS:
             const next = cur.replace(f, rm[1].replace(/^\n|\n$/g, ""));
             setCssValue(next, true);
             const c = compileCssToTheme(next);
-            return { ok: true, applied: true, summary: `${c.semCount} tokens`, xml: `<tool_result ok="true">Patched (${c.semCount} Android tokens live)</tool_result>` };
+            showToast(`Patched editor (${c.semCount} tokens${c.iconCount ? `, ${c.iconCount} icons` : ""})`);
+            return { ok: true, applied: true, summary: `${c.semCount} tokens`, xml: `<tool_result ok="true">Patched editor (${c.semCount} Android tokens live, ${c.iconCount} icons).</tool_result>` };
         }
         if (call.name === "apply_css") {
             const snip = call.body.replace(/^```css\s*|\s*```$/gi, "").trim();
             const next = call.attrs.mode === "append" && getCss().trim() ? `${getCss().trimEnd()}\n\n${snip}\n` : `${snip}\n`;
             setCssValue(next, true);
             const c = compileCssToTheme(next);
-            return { ok: true, applied: true, summary: `${c.semCount} tokens`, xml: `<tool_result ok="true">Applied (${c.semCount} Android tokens live)</tool_result>` };
+            showToast(`Applied to editor (${c.semCount} tokens${c.iconCount ? `, ${c.iconCount} icons` : ""})`);
+            return { ok: true, applied: true, summary: `${c.semCount} tokens`, xml: `<tool_result ok="true">Applied directly to editor (${c.semCount} Android tokens live, ${c.iconCount} icons).</tool_result>` };
         }
         return { ok: false, summary: "unknown", xml: `<tool_result ok="false">Unknown tool</tool_result>` };
     }
@@ -1287,13 +1355,36 @@ TOOLS:
         const thoughts = [];
         const traces = [];
         let finalReply = "";
+        let appliedAny = false;
+        let autoAppliedFence = false;
         try {
-            for (let turn = 0; turn < 6; turn++) {
+            for (let turn = 0; turn < 10; turn++) {
                 const reply = await callAi(conv, abortCtrl.signal);
                 thoughts.push(...extractThoughts(reply));
                 const calls = parseTools(reply);
                 if (!calls.length) {
-                    finalReply = stripTools(reply);
+                    const cleaned = stripTools(reply);
+                    // Fallback: if the model dumped a full CSS block in chat instead of calling <apply_css>,
+                    // apply it directly to the editor so it never gets stuck in chat!
+                    const cssFence = cleaned.match(/```css\s*\n([\s\S]*?)```/i);
+                    const fenceBody = cssFence?.[1]?.trim() || "";
+                    if (!appliedAny && fenceBody && /(:root|--background-|--icon-)/.test(fenceBody) && fenceBody.includes("{")) {
+                        const mode = /@name\b|:root\b/.test(fenceBody) ? "replace" : "append";
+                        const next = mode === "append" && getCss().trim()
+                            ? `${getCss().trimEnd()}\n\n${fenceBody}\n`
+                            : `${fenceBody}\n`;
+                        setCssValue(next, true);
+                        const c = compileCssToTheme(next);
+                        traces.push({ name: "apply_css", summary: `${c.semCount} tokens (auto)`, ok: true });
+                        appliedAny = true;
+                        autoAppliedFence = true;
+                        showToast(`Applied AI CSS to editor (${c.semCount} tokens${c.iconCount ? `, ${c.iconCount} icons` : ""})`);
+                        // Strip giant raw CSS dump from the chat bubble since it's now right in the editor!
+                        const withoutFence = cleaned.replace(/```css\s*\n[\s\S]*?```/i, "").trim();
+                        finalReply = withoutFence || `Applied directly to the editor (${c.semCount} Android tokens${c.iconCount ? `, ${c.iconCount} custom icons` : ""}). Switch to **Editor** or **Preview** to inspect, or tap **Save** to apply live.`;
+                    } else {
+                        finalReply = cleaned;
+                    }
                     break;
                 }
                 conv.push({ role: "assistant", content: reply });
@@ -1301,12 +1392,16 @@ TOOLS:
                 for (const c of calls) {
                     statusText.textContent = `Running ${c.name}...`;
                     const r = await execTool(c);
+                    if (r.applied) appliedAny = true;
                     traces.push({ name: c.name, summary: r.summary, ok: r.ok });
                     results.push(r.xml);
                 }
-                conv.push({ role: "user", content: `<tool_results>\n${results.join("\n")}\n</tool_results>\nContinue and finish cleanly.` });
+                conv.push({ role: "user", content: `<tool_results>\n${results.join("\n")}\n</tool_results>\nContinue and edit the editor directly with <apply_css>, <patch_css>, or <edit_lines> (never dump full CSS code blocks in chat). Output plain XML tool tags only.` });
             }
-            memory.push({ role: "assistant", content: finalReply || "Applied CSS updates to the editor.", thoughts, tools: traces, ts: Date.now() });
+            if (autoAppliedFence && !finalReply) {
+                finalReply = "Applied your CSS directly to the editor.";
+            }
+            memory.push({ role: "assistant", content: finalReply || (appliedAny ? "Updated the editor." : "Finished without editing the editor."), thoughts, tools: traces, ts: Date.now() });
             writeJson(STORAGE.aiMem, memory.slice(-24));
             if (bridge) void bridge.setAiMemory(memory.slice(-24)).catch(() => {});
             renderMessages();
