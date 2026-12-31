@@ -1,0 +1,17 @@
+{
+  "name": "Typing Avatars (Cordium Fix)",
+  "description": "Fixed for Discord Android 359+. Run /typing to see avatars of everyone typing in the channel.",
+  "authors": [
+    {
+      "name": "Leon⛧"
+    },
+    {
+      "name": "fierdetta"
+    }
+  ],
+  "main": "index.js",
+  "hash": "e2689276daff199b77b63b52d1ee6ac904f817de2fa4044402b028c50298a612",
+  "vendetta": {
+    "icon": "ic_typing_indicator"
+  }
+}
