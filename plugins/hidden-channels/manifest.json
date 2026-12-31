@@ -1,6 +1,6 @@
 {
   "name": "Hidden Channels (Cordium Fix)",
-  "description": "Fixed for Discord Android 359+. View hidden channel topic, creation date, last message & last pin.",
+  "description": "Fixed for Discord Android 359+. Checks VIEW_CHANNEL across BigInt/canBasicChannel, adds toggle to hide server-masked 'No Access' stubs.",
   "authors": [
     {
       "name": "Leon⛧"
@@ -10,7 +10,7 @@
     }
   ],
   "main": "index.js",
-  "hash": "03a33be4322a4ada51cc7a8a953a6d5c3d526d043e1e82232ce41467142bb251",
+  "hash": "f38a18cc52cc8f4e0a5f31473f4b6c648c49a0838c87a3059ccc22a6d1d7af59",
   "vendetta": {
     "icon": "ic_channel_text_locked"
   }
